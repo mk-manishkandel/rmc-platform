@@ -44,6 +44,7 @@ export type JournalDetail = Journal & {
   accepts_rolling_submissions: boolean;
   board: { name: string; position: string; affiliation: string }[];
   open_calls: EditionSummary[];
+  article_types: ArticleTypeOption[];
 };
 
 export type Author = {
@@ -96,3 +97,97 @@ export type ArticleDetail = Omit<ArticleSummary, "edition"> & {
 };
 
 export type Paginated<T> = { count: number; next: string | null; previous: string | null; results: T[] };
+
+export type ArticleTypeOption = { id: number; name: string; word_limit: number | null };
+
+export type SubmissionStatus =
+  | "draft"
+  | "submitted"
+  | "screening"
+  | "returned_to_author"
+  | "desk_rejected"
+  | "under_review"
+  | "revision_requested"
+  | "accepted"
+  | "rejected"
+  | "copyediting"
+  | "proofing"
+  | "ready"
+  | "sent_to_nepjol"
+  | "published"
+  | "withdrawn";
+
+export type SubmissionSummary = {
+  id: number;
+  reference_code: string | null;
+  title: string;
+  status: SubmissionStatus;
+  status_label: string;
+  journal: { slug: string; name: string; short_name: string };
+  call: { slug: string; title: string } | null;
+  submitted_at: string | null;
+  updated_at: string;
+  created_at: string;
+};
+
+export type SubmissionAuthor = {
+  id?: number;
+  given_name: string;
+  family_name: string;
+  email: string;
+  affiliation: string;
+  country: string;
+  orcid_id: string;
+  is_corresponding: boolean;
+};
+
+export type SubmissionFile = {
+  id: number;
+  kind: string;
+  kind_label: string;
+  round: number;
+  original_name: string;
+  size_bytes: number;
+  mime_type: string;
+  created_at: string;
+  download_url: string;
+};
+
+export type SubmissionEvent = {
+  event: string;
+  from_status: string;
+  to_status: string;
+  to_status_label: string;
+  message: string;
+  created_at: string;
+};
+
+export type Submission = SubmissionSummary & {
+  article_type: number | null;
+  article_type_name: string;
+  abstract: string;
+  keywords: string[];
+  language: string;
+  references: string;
+  cover_letter: string;
+  funding_statement: string;
+  conflict_of_interest: string;
+  ethics_statement: string;
+  data_availability: string;
+  declared_original: boolean;
+  declared_authors_agree: boolean;
+  license_agreed_at: string | null;
+  current_round: number;
+  revised_at: string | null;
+  accepted_at: string | null;
+  authors: SubmissionAuthor[];
+  files: SubmissionFile[];
+  events: SubmissionEvent[];
+  is_author_editable: boolean;
+  can_withdraw: boolean;
+  required_files: string[];
+  review_mode: "double_blind" | "single_blind" | "open";
+  upload_round: number;
+};
+
+export type Problem = { field: string; message: string };

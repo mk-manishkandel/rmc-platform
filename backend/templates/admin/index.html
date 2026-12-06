@@ -44,6 +44,28 @@
 
     <div class="rmc-cols">
         <div class="rmc-main">
+            {% component "unfold/components/card.html" with title="Submissions needing attention" %}
+                {% if attention %}
+                    <ul class="rmc-list">
+                        {% for s in attention %}
+                            <li class="rmc-row">
+                                <div style="min-width:0">
+                                    <a href="{% url 'admin:submissions_submission_change' s.pk %}" class="text-important rmc-list-title">{{ s.reference_code }} · {{ s.title|truncatechars:90 }}</a>
+                                    <p class="text-subtle rmc-list-meta">{{ s.submitter.full_name }} · {{ s.edition.title|default:"General submission" }} · submitted {{ s.submitted_at|timesince }} ago</p>
+                                </div>
+                                {% if s.status == "submitted" %}
+                                    {% component "unfold/helpers/label.html" with variant="warning" text="New" %}{% endcomponent %}
+                                {% else %}
+                                    {% component "unfold/helpers/label.html" with variant="info" text=s.get_status_display %}{% endcomponent %}
+                                {% endif %}
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-subtle">Nothing waiting. New submissions will appear here.</p>
+                {% endif %}
+            {% endcomponent %}
+
             {% component "unfold/components/card.html" with title="Recently published" %}
                 {% if recent_articles %}
                     <ul class="rmc-list">

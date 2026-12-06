@@ -60,7 +60,7 @@ export default async function JournalHome({ params }: Props) {
             related fields.
           </p>
           <ButtonLink href={`/journals/${slug}/submit`} className="mt-4 w-full">
-            How to submit
+            Submit a paper
           </ButtonLink>
         </section>
 

@@ -10,7 +10,7 @@ import { auth, errorFor, generalErrors, type AuthError } from "@/lib/auth";
 
 export function LoginForm() {
   const params = useSearchParams();
-  const next = params.get("next")?.startsWith("/") ? params.get("next")! : "/dashboard";
+  const next = params.get("next")?.match(/^\/(?!\/)/) ? params.get("next")! : "/dashboard";
   const [errors, setErrors] = useState<AuthError[]>([]);
   const [notice, setNotice] = useState(params.get("error") ? "Sign-in with that provider failed. Please try again." : "");
   const [busy, setBusy] = useState(false);

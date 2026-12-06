@@ -2,78 +2,155 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FilePlus2, ClipboardCheck, UserRound } from "lucide-react";
-import { Alert, Container } from "@/components/ui";
+import { ArrowRight, FilePlus2, Inbox, Settings } from "lucide-react";
+import { NEXT_STEP, StatusBadge } from "@/components/submissions/status";
+import { Alert, ButtonLink, Container } from "@/components/ui";
+import { api, goToLogin } from "@/lib/client";
+import { formatDate } from "@/lib/format";
+import type { SubmissionSummary } from "@/lib/types";
 
 type Me = {
   given_name: string;
   full_name: string;
   email: string;
   affiliation: string;
-  orcid_id: string | null;
-  roles: { role: string; venue: string; edition: string | null }[];
+  is_staff: boolean;
 };
 
 export default function DashboardPage() {
-  const [me, setMe] = useState<Me | null | undefined>(undefined);
+  const [me, setMe] = useState<Me | null>(null);
+  const [subs, setSubs] = useState<SubmissionSummary[] | null>(null);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    fetch("/api/v1/me/", { credentials: "same-origin" }).then(async (r) => {
-      if (r.status === 403 || r.status === 401) {
-        // Full reload on purpose: refreshes the session shown in the header.
-        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-        window.location.href = "/login?next=/dashboard";
-        return;
-      }
-      setMe(r.ok ? await r.json() : null);
-    });
+    (async () => {
+      const [m, s] = await Promise.all([
+        api<Me>("GET", "/me/"),
+        api<SubmissionSummary[]>("GET", "/submissions/"),
+      ]);
+      if (!m.ok && (m.status === 401 || m.status === 403)) return goToLogin();
+      if (m.ok) setMe(m.data);
+      if (s.ok) setSubs(s.data);
+      else setError(s.error);
+    })();
   }, []);
 
-  if (me === undefined) return <Container className="py-16 text-slate-500">Loading…</Container>;
-  if (me === null) return <Container className="py-16"><Alert tone="error">Could not load your profile.</Alert></Container>;
+  if (!me || (!subs && !error)) {
+    return <Container className="py-16 text-slate-500">Loading…</Container>;
+  }
+
+  const needsAction = (subs ?? []).filter((s) => NEXT_STEP[s.status]);
 
   return (
     <Container className="py-10">
-      <h1 className="font-serif text-3xl font-semibold text-slate-900">Welcome, {me.given_name}</h1>
-      <p className="mt-1 text-slate-600">{me.email}{me.affiliation && ` · ${me.affiliation}`}</p>
-
-      <div className="mt-8">
-        <Alert>
-          The submission and peer-review workspace is being built. Soon you will submit papers,
-          track their status and review manuscripts from here.
-        </Alert>
-      </div>
-
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        {[
-          { icon: FilePlus2, title: "My submissions", text: "Submit and track your papers.", soon: true },
-          { icon: ClipboardCheck, title: "Reviews", text: "Review invitations and assignments.", soon: true },
-          { icon: UserRound, title: "Profile", text: me.orcid_id ? `ORCID ${me.orcid_id}` : "Add your ORCID iD and expertise.", soon: true },
-        ].map(({ icon: Icon, title, text, soon }) => (
-          <div key={title} className="rounded-xl border border-slate-200 p-5">
-            <Icon className="size-6 text-brand-700" aria-hidden />
-            <h2 className="mt-3 font-semibold text-slate-900">{title}</h2>
-            <p className="mt-1 text-sm text-slate-600">{text}</p>
-            {soon && <p className="mt-3 text-xs font-medium text-slate-400">Coming soon</p>}
-          </div>
-        ))}
-      </div>
-
-      {me.roles.length > 0 && (
-        <section className="mt-10">
-          <h2 className="font-semibold text-slate-900">Your roles</h2>
-          <ul className="mt-2 text-sm text-slate-700">
-            {me.roles.map((r) => (
-              <li key={`${r.role}-${r.venue}-${r.edition}`}>
-                {r.role.replace(/_/g, " ")} — {r.venue}{r.edition && ` (${r.edition})`}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-sm">
-            <Link href="/admin/" className="text-brand-700 hover:underline">Open the administration panel</Link>
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="font-serif text-3xl font-semibold text-slate-900">
+            Welcome, {me.given_name || me.full_name}
+          </h1>
+          <p className="mt-1 text-slate-600">
+            {me.email}
+            {me.affiliation && ` · ${me.affiliation}`}
           </p>
-        </section>
+        </div>
+        <div className="flex gap-2">
+          {me.is_staff && (
+            <a
+              href="/admin/"
+              className="inline-flex items-center gap-2 rounded-md px-3 py-2 text-sm font-medium text-slate-700 ring-1 ring-slate-200 hover:bg-slate-50"
+            >
+              <Settings className="size-4" aria-hidden /> Admin panel
+            </a>
+          )}
+          <ButtonLink href="/submit">
+            <FilePlus2 className="size-4" aria-hidden /> New submission
+          </ButtonLink>
+        </div>
+      </div>
+
+      {needsAction.length > 0 && (
+        <div className="mt-8 space-y-2">
+          {needsAction.map((s) => (
+            <Link
+              key={s.id}
+              href={`/dashboard/submissions/${s.id}`}
+              className="flex items-center justify-between gap-4 rounded-lg border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm hover:bg-orange-50"
+            >
+              <span>
+                <span className="font-medium text-slate-900">
+                  {s.reference_code ?? "Draft"}: {s.title || "Untitled submission"}
+                </span>
+                <span className="block text-slate-700">{NEXT_STEP[s.status]}</span>
+              </span>
+              <ArrowRight className="size-4 shrink-0 text-slate-500" aria-hidden />
+            </Link>
+          ))}
+        </div>
       )}
+
+      <section className="mt-10">
+        <h2 className="font-semibold text-slate-900">My submissions</h2>
+        {error && (
+          <div className="mt-3">
+            <Alert tone="error">{error}</Alert>
+          </div>
+        )}
+        {subs && subs.length === 0 && (
+          <div className="mt-4 rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center">
+            <Inbox className="mx-auto size-8 text-slate-400" aria-hidden />
+            <p className="mt-3 font-medium text-slate-900">No submissions yet</p>
+            <p className="mt-1 text-sm text-slate-600">
+              Submit your paper online and follow it through review to publication.
+            </p>
+            <ButtonLink href="/submit" className="mt-5">
+              Start a submission
+            </ButtonLink>
+          </div>
+        )}
+        {subs && subs.length > 0 && (
+          <div className="mt-4 overflow-hidden rounded-xl border border-slate-200">
+            <table className="w-full text-left text-sm">
+              <thead className="bg-slate-50 text-slate-600">
+                <tr>
+                  <th className="px-4 py-3 font-medium">Submission</th>
+                  <th className="hidden px-4 py-3 font-medium md:table-cell">Journal / call</th>
+                  <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="hidden px-4 py-3 font-medium sm:table-cell">Submitted</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {subs.map((s) => (
+                  <tr key={s.id} className="hover:bg-slate-50/60">
+                    <td className="px-4 py-3">
+                      <Link
+                        href={`/dashboard/submissions/${s.id}`}
+                        className="font-medium text-slate-900 hover:text-brand-700"
+                      >
+                        {s.title || "Untitled submission"}
+                      </Link>
+                      <span className="block text-xs text-slate-500">
+                        {s.reference_code ?? `Draft · last saved ${formatDate(s.updated_at)}`}
+                      </span>
+                    </td>
+                    <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
+                      {s.journal.short_name}
+                      <span className="block text-xs text-slate-500">
+                        {s.call?.title ?? "General submission"}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <StatusBadge status={s.status} label={s.status_label} />
+                    </td>
+                    <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
+                      {s.submitted_at ? formatDate(s.submitted_at) : "-"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
     </Container>
   );
 }

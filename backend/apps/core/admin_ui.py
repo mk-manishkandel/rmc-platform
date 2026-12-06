@@ -25,6 +25,13 @@ def failed_harvest_badge(request) -> str:
     return "!" if latest and latest.status in ("failed", "partial") else ""
 
 
+def new_submissions_badge(request) -> str:
+    from apps.submissions.models import Submission
+
+    n = Submission.objects.filter(status=Submission.Status.SUBMITTED).count()
+    return str(n) if n else ""
+
+
 def navigation(request) -> list[dict]:
     """Sidebar grouped by task rather than by Django app."""
     link = reverse_lazy
@@ -37,6 +44,19 @@ def navigation(request) -> list[dict]:
                     "icon": "open_in_new",
                     "link": settings.SITE_URL + "/",
                     "active": lambda request: False,
+                },
+            ],
+        },
+        {
+            "title": "Editorial",
+            "separator": True,
+            "items": [
+                {
+                    "title": "Submissions",
+                    "icon": "inbox",
+                    "link": link("admin:submissions_submission_changelist"),
+                    "permission": _perm("submissions.view_submission"),
+                    "badge": "apps.core.admin_ui.new_submissions_badge",
                 },
             ],
         },
@@ -174,6 +194,7 @@ def environment_callback(request) -> list[str]:
 def dashboard_callback(request, context: dict) -> dict:
     from apps.accounts.models import User
     from apps.publishing.models import Article, HarvestRun
+    from apps.submissions.models import Submission
     from apps.venues.models import Edition, Venue
 
     now = timezone.now()
@@ -185,7 +206,25 @@ def dashboard_callback(request, context: dict) -> dict:
     in_progress = Edition.objects.exclude(status__in=["published", "archived"]).count()
     new_users = users.filter(date_joined__gte=month_ago).count()
 
+    S = Submission.Status
+    active = Submission.objects.exclude(
+        status__in=[S.DRAFT, S.WITHDRAWN, S.REJECTED, S.DESK_REJECTED, S.PUBLISHED]
+    )
+    new_subs = Submission.objects.filter(status=S.SUBMITTED).count()
+    context["attention"] = (
+        Submission.objects.filter(status__in=[S.SUBMITTED, S.SCREENING, S.UNDER_REVIEW])
+        .select_related("venue", "edition", "submitter")
+        .order_by("submitted_at")[:8]
+    )
+
     context["kpis"] = [
+        {
+            "label": "Submissions in progress",
+            "value": active.count(),
+            "icon": "inbox",
+            "href": reverse_lazy("admin:submissions_submission_changelist"),
+            "note": f"{new_subs} new, waiting for an editor",
+        },
         {
             "label": "Published articles",
             "value": articles.count(),
@@ -206,13 +245,6 @@ def dashboard_callback(request, context: dict) -> dict:
             "icon": "group",
             "href": reverse_lazy("admin:accounts_user_changelist"),
             "note": f"{new_users} joined in the last 30 days",
-        },
-        {
-            "label": "Article views",
-            "value": sum(articles.values_list("view_count", flat=True)),
-            "icon": "visibility",
-            "href": None,
-            "note": "On this site, all time",
         },
     ]
 

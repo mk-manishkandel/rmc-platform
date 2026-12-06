@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { CheckCircle2, Mail } from "lucide-react";
 import { CallCard } from "@/components/call-for-papers";
-import { Alert, Container } from "@/components/ui";
+import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,7 @@ const CHECKLIST = [
 ];
 
 const STEPS = [
-  ["Send your manuscript", "Email your manuscript as a Word file to the Research Department."],
+  ["Submit online", "Fill in the details, add your co-authors and upload your manuscript. You get a reference number straight away."],
   ["Editorial check", "The editors confirm the paper fits the journal's scope and format."],
   ["Peer review", "Independent reviewers assess the paper; you may be asked to revise it."],
   ["Publication", "Accepted papers are published open access on NepJOL with a DOI."],
@@ -37,20 +37,13 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
           {journal.name} invites original, research-based articles in management and related
           multidisciplinary fields from researchers and scholars.
         </p>
-        <div className="mt-6">
-          <Alert>
-            <strong className="font-semibold">How to submit:</strong> email your manuscript as a
-            Word file to{" "}
-            {journal.contact_email ? (
-              <a href={`mailto:${journal.contact_email}`} className="font-medium underline">
-                {journal.contact_email}
-              </a>
-            ) : (
-              "the Research Department (see Contact)"
-            )}
-            {journal.open_calls.length > 0 && ", naming the call you are submitting to in the subject line"}
-            . Online submission with tracking is coming soon to this site.
-          </Alert>
+        <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl bg-brand-50 p-5 ring-1 ring-brand-100">
+          <p className="min-w-0 flex-1 text-sm text-brand-900">
+            <strong className="font-semibold">Submit online.</strong> Create a free account, fill in
+            the details and upload your files. You can save a draft, and you can follow every step of
+            the review from your dashboard.
+          </p>
+          <ButtonLink href={`/submit?journal=${journal.slug}`}>Start a submission</ButtonLink>
         </div>
 
         {journal.open_calls.length > 0 && (
@@ -58,7 +51,7 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
             <h3 className="font-semibold text-slate-900">Current calls for papers</h3>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {journal.open_calls.map((c) => (
-                <CallCard key={c.slug} journal={journal.slug} call={c} showAction={false} byEmail />
+                <CallCard key={c.slug} journal={journal.slug} call={c} />
               ))}
             </div>
           </section>

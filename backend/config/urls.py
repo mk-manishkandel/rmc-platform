@@ -13,6 +13,7 @@ api_v1 = [
     path("me/", MeView.as_view(), name="me"),
     path("", include("apps.venues.urls")),
     path("", include("apps.publishing.urls")),
+    path("", include("apps.submissions.urls")),
 ]
 
 urlpatterns = [

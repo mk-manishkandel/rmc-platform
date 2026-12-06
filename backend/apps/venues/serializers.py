@@ -44,6 +44,7 @@ class BoardMemberSerializer(serializers.ModelSerializer):
 class VenueDetailSerializer(VenueListSerializer):
     board = serializers.SerializerMethodField()
     open_calls = serializers.SerializerMethodField()
+    article_types = serializers.SerializerMethodField()
 
     class Meta(VenueListSerializer.Meta):
         fields = VenueListSerializer.Meta.fields + [
@@ -55,6 +56,14 @@ class VenueDetailSerializer(VenueListSerializer):
             "accepts_rolling_submissions",
             "board",
             "open_calls",
+            "article_types",
+        ]
+
+    def get_article_types(self, venue) -> list[dict]:
+        """Types an author can choose when submitting."""
+        return [
+            {"id": t.pk, "name": t.name, "word_limit": t.word_limit}
+            for t in venue.article_types.filter(is_active=True, author_can_submit=True)
         ]
 
     def get_board(self, venue) -> list[dict]:

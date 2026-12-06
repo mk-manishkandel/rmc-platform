@@ -1,4 +1,4 @@
-import { CalendarClock, Mail } from "lucide-react";
+import { CalendarClock } from "lucide-react";
 import { formatDate, cn } from "@/lib/format";
 import type { EditionSummary } from "@/lib/types";
 import { ButtonLink } from "./ui";
@@ -50,15 +50,12 @@ export function CallCard({
   journalName,
   className,
   showAction = true,
-  byEmail = false,
 }: {
   journal: string;
   call: EditionSummary;
   journalName?: string;
   className?: string;
   showAction?: boolean;
-  /** Say how to submit (by email until online submission opens). */
-  byEmail?: boolean;
 }) {
   return (
     <article className={cn("rounded-xl border border-slate-200 bg-white p-5", className)}>
@@ -67,15 +64,13 @@ export function CallCard({
       <h3 className="mt-1 font-serif text-lg font-semibold leading-snug text-slate-900">{call.title}</h3>
       {call.theme && <p className="mt-1 text-sm text-slate-600">Theme: {call.theme}</p>}
       <Deadline call={call} />
-      {byEmail && call.is_accepting_submissions && (
-        <p className="mt-2 flex items-center gap-2 text-sm text-slate-700">
-          <Mail className="size-4 shrink-0 text-slate-400" aria-hidden />
-          Submissions by email
-        </p>
-      )}
       {showAction && (
         <ButtonLink
-          href={`/journals/${journal}/submit`}
+          href={
+            call.is_accepting_submissions
+              ? `/submit?journal=${journal}&call=${call.slug}`
+              : `/journals/${journal}/submit`
+          }
           variant={call.is_accepting_submissions ? "primary" : "secondary"}
           className="mt-4 w-full"
         >
