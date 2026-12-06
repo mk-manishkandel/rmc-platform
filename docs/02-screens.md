@@ -30,9 +30,51 @@ All logged-in screens live under `/dashboard`. A person with several roles sees 
 | `/journal/vol-<n>/<edition>` | Edition table of contents | Cover, editorial, articles by section | 2 |
 | `/journal/articles/<slug>` | Article page | Title, authors + ORCID, abstract, keywords, PDF, citation export (APA/BibTeX/RIS), license, DOI, Google Scholar meta tags | 2 |
 | `/journal/search` | Search | Full-text search over published articles | 2 |
+| `/contact` | Contact | RMC contact details, editorial office email, contact form (with spam protection) | 2 |
+| `/faq` | FAQ | Common questions for authors and reviewers | 2 |
 | `/certificates/verify/<code>` | Certificate verification | Confirms a certificate is genuine | 4 |
 | `/review/respond/<token>` | Reviewer invitation response | One-click accept/decline from email (login required to then review) | 1 |
 | `/conferences/...` | Conference sites | Program, registration, proceedings | 5 |
+
+## 1a. Policy & legal pages (public)
+
+Every page below is **editable by admins** from `/dashboard/admin/pages` (no code change needed). Each page shows its version and a "Last updated" date, and old versions are kept. Platform-wide pages live at the root; journal policies live under `/journal/policies/` so a future conference can have its own.
+
+**Platform-wide (RMC)**
+
+| Route | Page | What it covers | Phase |
+|---|---|---|---|
+| `/privacy` | **Privacy Policy** | What personal data is collected (account, submissions, reviews, logs), why, legal basis, who can see it (editors, reviewers under blind rules), retention periods, storage location (BIC servers in Nepal, Cloudflare in transit), user rights (access, correction, export, deletion), contact for privacy requests. Written to meet Nepal's Individual Privacy Act 2075 (2018) and GDPR for international authors and reviewers | 1 |
+| `/terms` | **Terms of Use** | Account rules, acceptable use, author warranties (original work, rights to submit), reviewer confidentiality, limitation of liability, governing law (Nepal) | 1 |
+| `/cookies` | Cookie Policy | Only essential cookies (login session, CSRF, language). Analytics would be cookie-free self-hosted, so **no cookie banner** is needed | 1 |
+| `/accessibility` | Accessibility Statement | WCAG 2.1 AA target, known limitations, how to report issues | 4 |
+
+**Journal policies** (required for DOAJ indexing and recommended by COPE)
+
+| Route | Page | What it covers | Phase |
+|---|---|---|---|
+| `/journal/policies/peer-review` | Peer Review Policy | Review model per edition (double-/single-blind/open), number of reviewers, timelines, editor decision process, guest editor handling | 1 |
+| `/journal/policies/publication-ethics` | Publication Ethics & Malpractice Statement | Duties of authors, reviewers and editors (COPE-based), research misconduct handling | 1 |
+| `/journal/policies/open-access` | Open Access Policy | Free to read, no reader or author fees (APC: none) | 2 |
+| `/journal/policies/copyright-licensing` | Copyright & Licensing | Authors keep copyright, CC BY 4.0 license, reuse rights | 1 |
+| `/journal/policies/plagiarism` | Plagiarism & Similarity Policy | Similarity check on every submission, thresholds, actions taken | 1 |
+| `/journal/policies/ai-use` | Use of AI Tools | Disclosure rules for authors, AI not allowed as an author, reviewers must not upload manuscripts to AI tools | 1 |
+| `/journal/policies/conflicts-of-interest` | Conflict of Interest Policy | Declarations required from authors, reviewers and editors; editors' own submissions | 1 |
+| `/journal/policies/data-sharing` | Data Availability Policy | Data availability statements, repositories | 2 |
+| `/journal/policies/corrections-retractions` | Corrections, Retractions & Withdrawals | Errata, expressions of concern, retraction process | 2 |
+| `/journal/policies/complaints-appeals` | Complaints & Appeals | How authors appeal a decision, how complaints are handled, timelines | 2 |
+| `/journal/policies/archiving` | Archiving & Digital Preservation | Backup and preservation of published content (later: LOCKSS/PKP PN, Internet Archive) | 3 |
+| `/journal/policies/indexing` | Indexing & Abstracting | Where the journal is indexed (Google Scholar, DOAJ, NepJOL, …) | 3 |
+| `/journal/policies/fees` | Article Processing Charges | Statement that there are no submission or publication fees | 2 |
+
+**Where people agree to policies**
+
+- **Registration:** checkbox for Terms of Use + Privacy Policy. The accepted version is recorded.
+- **Submission wizard (step 5):** author confirms the publication ethics, copyright/license and AI-use policies.
+- **Accepting a review invitation:** reviewer confirms confidentiality and the conflict-of-interest policy.
+- **Policy update:** if the Terms or Privacy Policy change in a significant way, users are asked to accept the new version at their next login.
+
+**Footer (every public page):** About · Editorial Board · Policies · Privacy · Terms · Cookies · Accessibility · Contact · ISSN.
 
 ## 2. Authentication & account
 
@@ -44,7 +86,7 @@ All logged-in screens live under `/dashboard`. A person with several roles sees 
 | `/forgot-password`, `/reset-password` | Password reset | | 1 |
 | `/dashboard/profile` | Profile | Name, title, affiliation, ORCID link, photo, bio, expertise keywords, timezone | 1 |
 | `/dashboard/profile/security` | Security | Change password, 2FA (required for editors/admins), active sessions | 1 |
-| `/dashboard/profile/privacy` | Privacy | Download my data, delete account request, reviewer availability toggle | 4 |
+| `/dashboard/profile/privacy` | Privacy & data | Download my data (JSON/ZIP), request account deletion, see which policy versions I accepted and when, email preferences (non-essential emails), reviewer availability toggle | 1 |
 | `/dashboard/notifications` | Notifications | In-app notification list | 1 |
 
 ## 3. Author
@@ -104,6 +146,9 @@ Each editor sees only the editions and sections their role covers.
 | `/dashboard/admin/article-types` | Article types | | 1 |
 | `/dashboard/admin/review-forms` | Review forms | Build forms with scored and text questions | 1 |
 | `/dashboard/admin/email-templates` | Email templates | Edit subject/body with placeholders, preview, send test | 1 |
+| `/dashboard/admin/pages` | **Pages & policies** | Edit any public/policy page (rich text), preview, publish, version history with restore; mark a change as "requires re-acceptance" for Terms/Privacy | 1 |
+| `/dashboard/admin/navigation` | Menus & footer | Order public menu and footer links | 2 |
+| `/dashboard/admin/privacy-requests` | Privacy requests | Data export and deletion requests: review, approve, complete within the legal deadline. Deletion anonymizes the person on published work instead of removing the article | 1 |
 | `/dashboard/admin/email-log` | Email log | Delivery status, resend failed | 4 |
 | `/dashboard/admin/reports` | Reports | Submissions per edition, acceptance rate, time to first decision, review turnaround, reviewer performance, author countries; CSV/PDF export | 4 |
 | `/dashboard/admin/certificates` | Certificates | Templates, bulk issue for an edition | 4 |

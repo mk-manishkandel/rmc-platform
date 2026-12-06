@@ -35,11 +35,17 @@ erDiagram
     SUBMISSION ||--o| ARTICLE : becomes
     EDITION ||--o{ ARTICLE : publishes
     USER ||--o{ CERTIFICATE : earns
+    PAGE ||--o{ PAGE_REVISION : versions
+    USER ||--o{ CONSENT_RECORD : accepts
+    PAGE_REVISION ||--o{ CONSENT_RECORD : accepted_as
+    USER ||--o{ PRIVACY_REQUEST : files
 ```
 
 ---
 
 ## 2. Django apps and models
+
+Apps: `accounts`, `venues`, `submissions`, `screening`, `review`, `decisions`, `production`, `publishing`, `notifications`, `certificates`, `pages`; later `conferences`.
 
 All models get `id` (BigAutoField), `created_at` and `updated_at` unless noted. Fields marked *(later)* are for conferences and are not built in the journal phases.
 
@@ -383,7 +389,74 @@ The kind sets who can see it. Fields: `submission`, `kind`, `participants` (M2M)
 | pdf | file | |
 | issued_at | datetime | |
 
-### 2.11 Conferences *(phase 5, reserved)*
+### 2.11 `pages`: content, policies and privacy
+
+**Page**: editable public pages (About, FAQ, Contact, all policies).
+
+| Field | Type | Notes |
+|---|---|---|
+| venue | FK → Venue, optional | Empty = platform-wide (`/privacy`); set = journal policy (`/journal/policies/...`) |
+| slug | slug | Unique per venue |
+| title | char | |
+| kind | enum: `content`, `policy`, `legal` | `legal` = Terms / Privacy / Cookies (consent tracked) |
+| current_revision | FK → PageRevision | The published version |
+| show_in_footer, show_in_menu | bool | |
+| order | int | |
+| is_published | bool | |
+
+**PageRevision**: every saved version, never deleted.
+
+| Field | Type | Notes |
+|---|---|---|
+| page | FK | |
+| version | char | e.g. `1.0`, `1.1`, `2.0` |
+| body | rich text (sanitized HTML) | |
+| summary_of_changes | text | Shown to users when re-acceptance is needed |
+| requires_reacceptance | bool | For `legal` pages: users must accept again at next login |
+| edited_by | FK → User | |
+| published_at | datetime, optional | |
+
+**ConsentRecord**: proof of what each person agreed to.
+
+| Field | Type | Notes |
+|---|---|---|
+| user | FK → User | |
+| page_revision | FK → PageRevision | Exact version accepted |
+| context | enum: `registration`, `submission`, `review_acceptance`, `policy_update` | |
+| submission | FK, optional | For per-submission declarations |
+| accepted_at | datetime | |
+| ip_address | inet, optional | Kept for a limited time, then cleared |
+| user_agent | char, optional | |
+
+**PrivacyRequest**
+
+| Field | Type | Notes |
+|---|---|---|
+| user | FK → User | |
+| kind | enum: `export`, `deletion`, `correction` | |
+| status | enum: `received`, `in_progress`, `completed`, `rejected` | |
+| details | text | |
+| handled_by | FK → User, optional | |
+| due_at | datetime | Default 30 days after receipt |
+| completed_at | datetime, optional | |
+| export_file | file, optional | Download link expires after 7 days |
+
+Deletion rules:
+- A deleted account is **anonymized**. Name, email and profile are cleared, and the account can't log in.
+- **Published articles keep their author byline**, because it is part of the scholarly record and is snapshotted on the Article. Unpublished drafts are deleted.
+- Reviews remain attached to the decision record under an anonymous reviewer label.
+
+**Data retention** (automatic Celery jobs):
+
+| Data | Kept for |
+|---|---|
+| Unsubmitted drafts with no activity | 12 months, then deleted after an email warning |
+| Rejected / withdrawn submission files | 3 years after the decision, then files deleted (metadata kept for statistics) |
+| IP addresses in consent and audit logs | 12 months |
+| Email logs | 24 months |
+| Published articles and their records | Permanently |
+
+### 2.12 Conferences *(phase 5, reserved)*
 
 `Registration`, `RegistrationType` (student/faculty/international fees), `Payment` (eSewa/Khalti/Fonepay/bank receipt), `Session`, `ScheduleSlot`, `Presentation`, `Attendance`. These link to `Edition` (kind `conference`) and `Submission`.
 

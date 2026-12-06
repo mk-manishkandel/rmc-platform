@@ -21,6 +21,7 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 | Auth | **django-allauth (headless)**: email/password, Google, ORCID; 2FA for editors and admins |
 | Workflow | **django-fsm-2** state machine on submissions |
 | Audit | **django-auditlog** + a domain timeline (`SubmissionEvent`) |
+| Content & privacy | Admin-editable pages with version history; consent records per policy version; data export/deletion requests; automatic data retention. Targets Nepal's Individual Privacy Act 2075 and GDPR |
 | Background jobs | **Celery + Redis**, **Celery Beat** for reminders and deadlines |
 | Database | **PostgreSQL 16** |
 | Files | Server disk (`/opt/rmc-journal/data/media`) through **django-storages**, so S3/Garage can be switched in later by configuration |
