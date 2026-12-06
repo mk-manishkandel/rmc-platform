@@ -17,12 +17,9 @@ const REQUIREMENTS = [
 
 const STRUCTURE = [
   ["Title", "At most 12 words"],
-  [
-    "Author details",
-    "Names, affiliations and emails, on a separate title page",
-  ],
+  ["Author details", "Names, affiliations and emails, on the title page"],
   ["Abstract", "150–250 words"],
-  ["Keywords", "4–6"],
+  ["Keywords", "4 to 6"],
   ["Introduction", "Including the literature review"],
   ["Methodology", ""],
   ["Results and discussion", ""],
@@ -130,48 +127,54 @@ export default async function SubmitPage({
               ))}
             </ul>
           </section>
-          <div className="grid gap-10 md:grid-cols-2">
-            <section>
-              <h3 className="font-semibold text-slate-900">
-                Manuscript structure
-              </h3>
-              <ol className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
-                {STRUCTURE.map(([part, note], i) => (
-                  <li key={part} className="flex gap-3 px-4 py-2.5">
-                    <span className="w-5 shrink-0 text-right text-slate-400 tabular-nums">
-                      {i + 1}.
-                    </span>
-                    <span className="font-medium text-slate-900">{part}</span>
+          <section>
+            <h3 className="font-semibold text-slate-900">Formatting</h3>
+            <dl className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {FORMATTING.map(([k, v]) => (
+                <div key={k} className="rounded-xl bg-slate-50 px-4 py-3">
+                  <dt className="text-xs font-medium tracking-wide text-slate-500 uppercase">
+                    {k}
+                  </dt>
+                  <dd className="mt-1 text-sm font-semibold text-slate-900">
+                    {v}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+          <section>
+            <h3 className="font-semibold text-slate-900">
+              Manuscript structure
+            </h3>
+            <p className="mt-1 text-sm text-slate-600">
+              Arrange your paper in this order.
+            </p>
+            <ol className="mt-4 grid gap-x-8 gap-y-1 sm:grid-cols-2 sm:grid-flow-col sm:grid-rows-5">
+              {STRUCTURE.map(([part, note], i) => (
+                <li
+                  key={part}
+                  className="flex items-start gap-3 border-b border-slate-100 py-3"
+                >
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-brand-50 text-xs font-semibold text-brand-700 tabular-nums">
+                    {i + 1}
+                  </span>
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-900">
+                      {part}
+                    </div>
                     {note && (
-                      <span className="ml-auto text-right text-slate-500">
-                        {note}
-                      </span>
+                      <div className="text-sm text-slate-500">{note}</div>
                     )}
-                  </li>
-                ))}
-              </ol>
-            </section>
-            <section>
-              <h3 className="font-semibold text-slate-900">Formatting</h3>
-              <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
-                {FORMATTING.map(([k, v]) => (
-                  <div
-                    key={k}
-                    className="flex justify-between gap-4 px-4 py-2.5"
-                  >
-                    <dt className="text-slate-500">{k}</dt>
-                    <dd className="text-right font-medium text-slate-900">
-                      {v}
-                    </dd>
                   </div>
-                ))}
-              </dl>
-              <p className="mt-4 text-sm text-slate-600">
-                For double-blind review, upload the manuscript without author
-                names, and put the author details on a separate title page.
-              </p>
-            </section>
-          </div>
+                </li>
+              ))}
+            </ol>
+            <p className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+              <span className="font-semibold">Double-blind review:</span> upload
+              the manuscript without author names, and put the author details on
+              a separate title page.
+            </p>
+          </section>
           <section>
             <h3 className="font-semibold text-slate-900">What happens next</h3>
             <ol className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2">
