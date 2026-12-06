@@ -1,0 +1,100 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+	<responseDate>2026-12-06T10:18:59Z</responseDate>
+	<request verb="ListRecords" metadataPrefix="oai_dc">https://www.nepjol.info/index.php/bicjom/oai</request>
+	<ListRecords>
+<record>
+	<header>
+		<identifier>oai:nepjol.info:article/84323</identifier>
+		<datestamp>2025-09-15T08:41:59Z</datestamp>
+		<setSpec>bicjom:REV</setSpec>
+	</header>
+	<metadata>
+<oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+	<dc:title xml:lang="en">Women Entrepreneurship and Support Systems: A Literature Review</dc:title>
+	<dc:creator xml:lang="en">Adhikari, Puspa Raj</dc:creator>
+	<dc:subject xml:lang="en">women entrepreneurship</dc:subject>
+	<dc:subject xml:lang="en">economic development</dc:subject>
+	<dc:subject xml:lang="en">gender barriers</dc:subject>
+	<dc:description xml:lang="en">This review elucidates the evolving paradigm of women&#039;s entrepreneurship worldwide, particularly in developing and emerging nations.</dc:description>
+	<dc:publisher xml:lang="en">RMC, Boston International College</dc:publisher>
+	<dc:date>2025-09-15</dc:date>
+	<dc:type>info:eu-repo/semantics/article</dc:type>
+	<dc:type>info:eu-repo/semantics/publishedVersion</dc:type>
+	<dc:type xml:lang="en">Peer reviewed review</dc:type>
+	<dc:format>application/pdf</dc:format>
+	<dc:identifier>https://www.nepjol.info/index.php/bicjom/article/view/84323</dc:identifier>
+	<dc:identifier>10.3126/bicjom.v2i1.84323</dc:identifier>
+	<dc:source xml:lang="en">BIC Journal of Management; Vol. 2 No. 1 (2025); 1-17</dc:source>
+	<dc:source>2976-1174</dc:source>
+	<dc:language>eng</dc:language>
+	<dc:relation>https://www.nepjol.info/index.php/bicjom/article/view/84323/64292</dc:relation>
+	<dc:rights xml:lang="en">Copyright (c) 2025 RMC, Boston International College</dc:rights>
+	<dc:rights xml:lang="en">https://creativecommons.org/licenses/by/4.0</dc:rights>
+</oai_dc:dc>
+	</metadata>
+</record>
+<record>
+	<header>
+		<identifier>oai:nepjol.info:article/100422</identifier>
+		<datestamp>2026-11-19T07:17:09Z</datestamp>
+		<setSpec>bicjom:REV</setSpec>
+	</header>
+	<metadata>
+<oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+	<dc:title xml:lang="en">Financial Technology and Sustainable Banking: A Systemic Literature Review</dc:title>
+	<dc:creator xml:lang="en">Ojha, Deepak</dc:creator>
+	<dc:creator xml:lang="en">Ghimire, Rabindra</dc:creator>
+	<dc:subject xml:lang="en">Fintech</dc:subject>
+	<dc:subject xml:lang="en">Sustainable Banking</dc:subject>
+	<dc:description xml:lang="en">This study examines the evolving association between financial technology (FinTech) and sustainable banking through a systematic literature review.</dc:description>
+	<dc:date>2026-09-22</dc:date>
+	<dc:type xml:lang="en">Peer reviewed review</dc:type>
+	<dc:identifier>https://www.nepjol.info/index.php/bicjom/article/view/100422</dc:identifier>
+	<dc:identifier>10.3126/bicjom.v3i1.100422</dc:identifier>
+	<dc:source xml:lang="en">BIC Journal of Management; Vol. 3 No. 1 (2026); 1-19</dc:source>
+	<dc:source>2976-1174</dc:source>
+	<dc:language>eng</dc:language>
+	<dc:relation>https://www.nepjol.info/index.php/bicjom/article/view/100422/75775</dc:relation>
+	<dc:rights xml:lang="en">Copyright (c) 2026 The Author(s)</dc:rights>
+	<dc:rights xml:lang="en">https://creativecommons.org/licenses/by/4.0</dc:rights>
+</oai_dc:dc>
+	</metadata>
+</record>
+<record>
+	<header>
+		<identifier>oai:nepjol.info:article/84324</identifier>
+		<datestamp>2025-09-15T08:41:57Z</datestamp>
+		<setSpec>bicjom:ART</setSpec>
+	</header>
+	<metadata>
+<oai_dc:dc xmlns:oai_dc="http://www.openarchives.org/OAI/2.0/oai_dc/" xmlns:dc="http://purl.org/dc/elements/1.1/">
+	<dc:title xml:lang="en">Life Insurance Awareness Levels among College Students in Bharatpur: An Exploratory Study</dc:title>
+	<dc:creator xml:lang="en">Pokharel, Sunil</dc:creator>
+	<dc:subject xml:lang="en">life insurace</dc:subject>
+	<dc:subject xml:lang="en">awareness</dc:subject>
+	<dc:description xml:lang="en">This exploratory research aims to investigate the level of awareness that college students in Bharatpur Metropolitan City, Chitwan, Nepal, have regarding life insurance policies.</dc:description>
+	<dc:date>2025-09-15</dc:date>
+	<dc:type xml:lang="en">Peer reviewed article</dc:type>
+	<dc:identifier>https://www.nepjol.info/index.php/bicjom/article/view/84324</dc:identifier>
+	<dc:identifier>10.3126/bicjom.v2i1.84324</dc:identifier>
+	<dc:source xml:lang="en">BIC Journal of Management; Vol. 2 No. 1 (2025); 18-31</dc:source>
+	<dc:source>2976-1174</dc:source>
+	<dc:language>eng</dc:language>
+	<dc:relation>https://www.nepjol.info/index.php/bicjom/article/view/84324/64293</dc:relation>
+	<dc:rights xml:lang="en">Copyright (c) 2025 The Author(s)</dc:rights>
+	<dc:rights xml:lang="en">https://creativecommons.org/licenses/by/4.0</dc:rights>
+</oai_dc:dc>
+	</metadata>
+</record>
+<record>
+	<header status="deleted">
+		<identifier>oai:nepjol.info:article/99999</identifier>
+		<datestamp>2026-01-01T00:00:00Z</datestamp>
+		<setSpec>bicjom:ART</setSpec>
+	</header>
+</record>
+	</ListRecords>
+</OAI-PMH>
