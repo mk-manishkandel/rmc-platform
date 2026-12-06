@@ -1,0 +1,74 @@
+# Production stack on rmc-journal.30 (11.11.11.30).
+# Traefik (11.11.11.5) routes /api, /admin, /static-api -> :8000 and everything else -> :3000.
+# Run from /opt/rmc-journal/app/deploy with the .env file next to this one.
+name: rmc
+
+x-backend: &backend
+  build: ../backend
+  image: rmc-api:latest
+  env_file: .env
+  restart: unless-stopped
+  volumes:
+    - /opt/rmc-journal/data/media:/data/media
+  depends_on:
+    postgres: { condition: service_healthy }
+    redis: { condition: service_healthy }
+
+services:
+  frontend:
+    build:
+      context: ../frontend
+      args: { API_INTERNAL_URL: "http://api:8000" }
+    image: rmc-frontend:latest
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports: ["3000:3000"]
+    depends_on: [api]
+    mem_limit: 512m
+
+  api:
+    <<: *backend
+    ports: ["8000:8000"]
+    mem_limit: 1g
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency", "2"]
+    healthcheck: { disable: true }
+    mem_limit: 768m
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "config", "beat", "-l", "info",
+              "--schedule", "/tmp/celerybeat-schedule"]
+    healthcheck: { disable: true }
+    mem_limit: 256m
+
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: rmc
+      POSTGRES_USER: rmc
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - /opt/rmc-journal/data/postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rmc -d rmc"]
+      interval: 10s
+      retries: 5
+    mem_limit: 768m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb",
+              "--maxmemory-policy", "noeviction"]
+    volumes:
+      - /opt/rmc-journal/data/redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      retries: 5
+    mem_limit: 256m
