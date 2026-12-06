@@ -22,7 +22,7 @@ export default async function SearchPage({ params, searchParams }: Props) {
 
   return (
     <Container className="py-10">
-      <form role="search" className="flex max-w-2xl gap-2">
+      <form role="search" className="flex gap-2">
         <label htmlFor="q" className="sr-only">Search articles</label>
         <input
           id="q"
