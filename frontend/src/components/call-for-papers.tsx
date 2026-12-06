@@ -3,11 +3,11 @@ import { formatDate, cn } from "@/lib/format";
 import type { EditionSummary } from "@/lib/types";
 import { ButtonLink } from "./ui";
 
-function daysUntil(iso: string): number {
+export function daysUntil(iso: string): number {
   return Math.ceil((new Date(iso).getTime() - Date.now()) / 86_400_000);
 }
 
-function Status({ call }: { call: EditionSummary }) {
+export function CallStatus({ call }: { call: EditionSummary }) {
   if (call.is_accepting_submissions) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-emerald-700">
@@ -19,7 +19,9 @@ function Status({ call }: { call: EditionSummary }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-amber-700">
       <span className="size-1.5 rounded-full bg-amber-500" aria-hidden />
-      {call.cfp_opens_at ? `Opens ${formatDate(call.cfp_opens_at)}` : "Opening soon"}
+      {call.cfp_opens_at
+        ? `Opens ${formatDate(call.cfp_opens_at)}`
+        : "Opening soon"}
     </span>
   );
 }
@@ -31,7 +33,10 @@ function Deadline({ call }: { call: EditionSummary }) {
     <p className="mt-3 flex items-center gap-2 text-sm text-slate-700">
       <CalendarClock className="size-4 shrink-0 text-slate-400" aria-hidden />
       <span>
-        Deadline <span className="font-medium text-slate-900">{formatDate(call.cfp_closes_at)}</span>
+        Deadline{" "}
+        <span className="font-medium text-slate-900">
+          {formatDate(call.cfp_closes_at)}
+        </span>
         {call.is_accepting_submissions && days > 0 && (
           <span className="text-slate-500">
             {" "}
@@ -58,14 +63,28 @@ export function CallCard({
   showAction?: boolean;
 }) {
   return (
-    <article className={cn("rounded-xl border border-slate-200 bg-white p-5", className)}>
-      <Status call={call} />
-      {journalName && <p className="mt-2 text-sm text-slate-500">{journalName}</p>}
-      <h3 className="mt-1 font-serif text-lg font-semibold leading-snug text-slate-900">{call.title}</h3>
-      {call.theme && <p className="mt-1 text-sm text-slate-600">Theme: {call.theme}</p>}
+    <article
+      className={cn(
+        "rounded-xl border border-slate-200 bg-white p-5",
+        className,
+      )}
+    >
+      <CallStatus call={call} />
+      {journalName && (
+        <p className="mt-2 text-sm text-slate-500">{journalName}</p>
+      )}
+      <h3 className="mt-1 font-serif text-lg font-semibold leading-snug text-slate-900">
+        {call.title}
+      </h3>
+      {call.theme && (
+        <p className="mt-1 text-sm text-slate-600">Theme: {call.theme}</p>
+      )}
       <Deadline call={call} />
       {showAction && call.is_accepting_submissions && (
-        <ButtonLink href={`/submit?journal=${journal}&call=${call.slug}`} className="mt-4 w-full">
+        <ButtonLink
+          href={`/submit?journal=${journal}&call=${call.slug}`}
+          className="mt-4 w-full"
+        >
           Submit a paper
         </ButtonLink>
       )}
