@@ -64,17 +64,9 @@ export function CallCard({
       <h3 className="mt-1 font-serif text-lg font-semibold leading-snug text-slate-900">{call.title}</h3>
       {call.theme && <p className="mt-1 text-sm text-slate-600">Theme: {call.theme}</p>}
       <Deadline call={call} />
-      {showAction && (
-        <ButtonLink
-          href={
-            call.is_accepting_submissions
-              ? `/submit?journal=${journal}&call=${call.slug}`
-              : `/journals/${journal}/submit`
-          }
-          variant={call.is_accepting_submissions ? "primary" : "secondary"}
-          className="mt-4 w-full"
-        >
-          {call.is_accepting_submissions ? "Submit a paper" : "Read submission guidelines"}
+      {showAction && call.is_accepting_submissions && (
+        <ButtonLink href={`/submit?journal=${journal}&call=${call.slug}`} className="mt-4 w-full">
+          Submit a paper
         </ButtonLink>
       )}
     </article>

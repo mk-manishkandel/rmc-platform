@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { CallCard } from "@/components/call-for-papers";
 import { ArticleList, EditionCard } from "@/components/journal-bits";
 import { ButtonLink, Container } from "@/components/ui";
@@ -42,7 +43,7 @@ export default async function JournalHome({ params }: Props) {
       </div>
 
       <aside className="space-y-8">
-        {journal.open_calls.length > 0 && (
+        {journal.open_calls.length > 0 ? (
           <section aria-labelledby="cfp-heading" className="space-y-3">
             <h2 id="cfp-heading" className="font-semibold text-slate-900">
               Call for papers
@@ -50,19 +51,25 @@ export default async function JournalHome({ params }: Props) {
             {journal.open_calls.map((c) => (
               <CallCard key={c.slug} journal={slug} call={c} className="border-brand-200 bg-brand-50/40" />
             ))}
+            <Link
+              href={`/journals/${slug}/submit`}
+              className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            >
+              Submission guidelines <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </section>
+        ) : (
+          <section className="rounded-xl border border-slate-200 p-5">
+            <h2 className="font-semibold text-slate-900">Submit your research</h2>
+            <p className="mt-2 text-sm text-slate-600">
+              {journal.name} welcomes original research and review articles in management and
+              related fields.
+            </p>
+            <ButtonLink href={`/journals/${slug}/submit`} className="mt-4 w-full">
+              Submit a paper
+            </ButtonLink>
           </section>
         )}
-
-        <section className="rounded-xl border border-slate-200 p-5">
-          <h2 className="font-semibold text-slate-900">Submit your research</h2>
-          <p className="mt-2 text-sm text-slate-600">
-            {journal.name} welcomes original research and review articles in management and
-            related fields.
-          </p>
-          <ButtonLink href={`/journals/${slug}/submit`} className="mt-4 w-full">
-            Submit a paper
-          </ButtonLink>
-        </section>
 
         {(journal.aims_and_scope || journal.description) && (
           <section>

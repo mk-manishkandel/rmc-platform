@@ -51,7 +51,7 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
             <h3 className="font-semibold text-slate-900">Current calls for papers</h3>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {journal.open_calls.map((c) => (
-                <CallCard key={c.slug} journal={journal.slug} call={c} />
+                <CallCard key={c.slug} journal={journal.slug} call={c} showAction={false} />
               ))}
             </div>
           </section>
