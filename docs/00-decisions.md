@@ -61,6 +61,17 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 
 | Journal | Short name | ISSN | Published on | Since | Current submission method |
 |---|---|---|---|---|---|
-| BIC Journal of Management | BIC JoM (`bic-jom`) | 2976-1174 | NepJOL `nepjol.info/index.php/bicjom` | Vol. 1 (college site), Vols. 2–3 (2025–2026) on NepJOL, ~30 articles | Email to the research department |
+| BIC Journal of Management | BIC JoM (`bic-jom`) | 2976-1174 | **Vol. 1 (2024):** 7 article PDFs on the college website (`bostoncollege.edu.np/wp-content/uploads/2024/09/…`), no DOIs. **Vols. 2–3 (2025–2026):** NepJOL `nepjol.info/index.php/bicjom`, DOIs `10.3126/bicjom…` | 2024 | Email to the research department |
 | *Journal 2* | *to confirm* | | | | |
 | *Journal 3* | *to confirm* | | | | |
+
+### BIC JoM import plan
+
+| Volume | Source | Method |
+|---|---|---|
+| Vol. 1 (2024), 7 articles | College website PDFs | Spreadsheet of metadata (title, authors, abstract, keywords, pages) + the 7 PDFs → admin import. Our site hosts these PDFs, since they are not on NepJOL |
+| Vol. 2 (2025), Vol. 3 (2026) | NepJOL | Automatic harvest of NepJOL's metadata feed; PDF and DOI links point to NepJOL |
+
+The old Vol. 1 PDF links on the college website should **keep working** (people may have cited them). Either leave the files in place, or have the website admin add redirects to the new article pages.
+
+Optional: ask NepJOL whether they accept Vol. 1 as a back issue. If they do, Vol. 1 articles would also get DOIs and NepJOL indexing, and they would then be synced like Vols. 2–3.
