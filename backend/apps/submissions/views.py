@@ -227,3 +227,20 @@ class WithdrawView(MySubmissionsMixin, APIView):
         except services.WorkflowError as e:
             return Response(_problems(e), status=status.HTTP_400_BAD_REQUEST)
         return Response(SubmissionSerializer(self.get_submission(sub.pk)).data)
+
+
+class MessageView(MySubmissionsMixin, APIView):
+    def post(self, request, pk):
+        sub = self.get_submission(pk)
+        message = (request.data.get("message") or "").strip()
+        if len(message) < 10:
+            raise ValidationError({"message": "Please describe what you need changed."})
+        if len(message) > services.AUTHOR_MESSAGE_MAX:
+            raise ValidationError(
+                {"message": f"Keep it under {services.AUTHOR_MESSAGE_MAX} characters."}
+            )
+        try:
+            sub = services.author_message(sub, request.user, message)
+        except services.WorkflowError as e:
+            return Response(_problems(e), status=status.HTTP_400_BAD_REQUEST)
+        return Response(SubmissionSerializer(self.get_submission(sub.pk)).data)

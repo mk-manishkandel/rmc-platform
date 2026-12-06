@@ -287,3 +287,45 @@ def test_guideline_limits(api, journal, field, value, fragment):
     problems = api.get(f"/api/v1/submissions/{pk}/check/").json()["problems"]
     assert [p["field"] for p in problems] == [field]
     assert fragment in problems[0]["message"]
+
+
+def test_author_can_ask_the_editors_for_a_change(
+    api, client, journal, editor, other, django_capture_on_commit_callbacks
+):
+    pk = create_draft(api)["id"]
+    url = f"/api/v1/submissions/{pk}/messages/"
+    msg = {"message": "I uploaded the wrong title page; please return it so I can fix it."}
+    # Not while it is still a draft: the author can edit it directly
+    assert api.post(url, msg, content_type="application/json").status_code == 400
+    complete(api, journal, pk)
+    api.post(f"/api/v1/submissions/{pk}/submit/")
+    assert api.get(f"/api/v1/submissions/{pk}/").json()["can_message"]
+    assert api.post(url, {"message": "fix"}, content_type="application/json").status_code == 400
+
+    mail.outbox.clear()
+    with django_capture_on_commit_callbacks(execute=True):
+        r = api.post(url, msg, content_type="application/json")
+    assert r.status_code == 200, r.content
+    last = r.json()["events"][0]
+    assert last["event"] == "author_message" and last["from_author"]
+    assert mail.outbox[0].to == ["editor@example.com"]
+    assert "wrong title page" in mail.outbox[0].body
+
+    # Nobody else can message about this submission
+    client.force_login(other)
+    assert client.post(url, msg, content_type="application/json").status_code == 404
+
+
+def test_editor_can_return_a_new_submission_straight_away(api, journal, editor):
+    pk = create_draft(api)["id"]
+    complete(api, journal, pk)
+    api.post(f"/api/v1/submissions/{pk}/submit/")
+    sub = services.editor_transition(
+        Submission.objects.get(pk=pk), "returned_to_author", editor, "Use APA 7 references."
+    )
+    assert sub.status == "returned_to_author"
+    d = api.get(f"/api/v1/submissions/{pk}/").json()
+    assert d["is_author_editable"] and not d["can_message"]
+    assert not d["events"][0]["from_author"]
+    r = api.post(f"/api/v1/submissions/{pk}/submit/")
+    assert r.status_code == 200 and r.json()["status"] == "submitted"

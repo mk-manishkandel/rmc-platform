@@ -23,7 +23,7 @@ S = Submission.Status
 
 # Status changes an editor may make (from -> allowed targets). See docs/01, section 3.2.
 EDITOR_TRANSITIONS: dict[str, list[str]] = {
-    S.SUBMITTED: [S.SCREENING, S.UNDER_REVIEW, S.DESK_REJECTED, S.WITHDRAWN],
+    S.SUBMITTED: [S.SCREENING, S.UNDER_REVIEW, S.RETURNED, S.DESK_REJECTED, S.WITHDRAWN],
     S.SCREENING: [S.UNDER_REVIEW, S.RETURNED, S.DESK_REJECTED, S.WITHDRAWN],
     S.UNDER_REVIEW: [S.REVISION_REQUESTED, S.ACCEPTED, S.REJECTED, S.WITHDRAWN],
     S.REVISION_REQUESTED: [S.UNDER_REVIEW, S.WITHDRAWN],
@@ -45,6 +45,15 @@ AUTHOR_CAN_WITHDRAW = {
     S.REVISION_REQUESTED,
     S.RETURNED,
 }
+
+# Statuses in which the author can send the editors a message (e.g. to ask for a change).
+AUTHOR_CAN_MESSAGE = AUTHOR_CAN_WITHDRAW - {S.RETURNED, S.REVISION_REQUESTED} | {
+    S.ACCEPTED,
+    S.COPYEDITING,
+    S.PROOFING,
+    S.READY,
+}
+AUTHOR_MESSAGE_MAX = 2000
 
 # What the author is told when the status changes (subject, first paragraph).
 AUTHOR_MESSAGES: dict[str, tuple[str, str]] = {
@@ -262,6 +271,18 @@ def withdraw(sub: Submission, actor, reason: str) -> Submission:
     sub.save()
     _log(sub, actor, "withdrawn", old, sub.status, reason)
     transaction.on_commit(lambda: notify_editors(sub, f"Withdrawn by the author: {reason}"))
+    return sub
+
+
+@transaction.atomic
+def author_message(sub: Submission, actor, message: str) -> Submission:
+    """The author asks the editors for something, e.g. to correct a file after submitting."""
+    if actor.pk != sub.submitter_id:
+        raise WorkflowError("Only the submitting author can message the editors.")
+    if sub.status not in AUTHOR_CAN_MESSAGE:
+        raise WorkflowError("You can't send the editors a message at this stage.")
+    _log(sub, actor, "author_message", "", "", message)
+    transaction.on_commit(lambda: notify_editors(sub, f"Message from the author:\n\n{message}"))
     return sub
 
 

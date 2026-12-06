@@ -22,4 +22,5 @@ urlpatterns = [
     path(
         "submissions/<int:pk>/withdraw/", views.WithdrawView.as_view(), name="submission-withdraw"
     ),
+    path("submissions/<int:pk>/messages/", views.MessageView.as_view(), name="submission-message"),
 ]

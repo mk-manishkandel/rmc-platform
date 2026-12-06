@@ -8,7 +8,9 @@ import {
   Check,
   CircleAlert,
   Download,
+  Eye,
   FileText,
+  MessageSquare,
   Plus,
   Trash2,
   Upload,
@@ -26,6 +28,13 @@ import type {
   SubmissionAuthor,
   SubmissionFile,
 } from "@/lib/types";
+
+/** The in-browser viewer for a file (opens in a new tab). */
+function viewUrl(f: SubmissionFile): string {
+  return f.download_url
+    .replace("/api/v1/submissions/", "/view/submissions/")
+    .replace(/\/download$/, "");
+}
 
 const STEPS = [
   {
@@ -789,14 +798,24 @@ function FileSlot({
                 aria-hidden
               />
               <a
-                href={f.download_url}
+                href={viewUrl(f)}
+                target="_blank"
+                rel="noopener"
                 className="min-w-0 truncate text-brand-700 hover:underline"
+                title="View in the browser"
               >
                 {f.original_name}
               </a>
               <span className="shrink-0 text-slate-500">
                 {formatBytes(f.size_bytes)}
               </span>
+              <a
+                href={f.download_url}
+                className="shrink-0 text-slate-400 hover:text-brand-700"
+                aria-label={`Download ${f.original_name}`}
+              >
+                <Download className="size-4" aria-hidden />
+              </a>
               <button
                 type="button"
                 onClick={() => remove(f)}
@@ -1131,7 +1150,8 @@ function DeleteDraft({ id }: { id: number }) {
 }
 
 function EditorMessage({ sub }: { sub: Submission }) {
-  const last = [...sub.events].reverse().find((e) => e.message);
+  // Events come newest first; show the editors' latest message, not the author's own.
+  const last = sub.events.find((e) => e.message && !e.from_author);
   if (!last) return null;
   return (
     <div className="mb-8 rounded-xl border border-orange-200 bg-orange-50 p-5 text-sm text-orange-900">
@@ -1279,17 +1299,28 @@ function Overview({
                     {formatBytes(f.size_bytes)}
                   </span>
                 </span>
-                <a
-                  href={f.download_url}
-                  className="ml-auto text-slate-500 hover:text-brand-700"
-                  aria-label={`Download ${f.original_name}`}
-                >
-                  <Download className="size-4" aria-hidden />
-                </a>
+                <span className="ml-auto flex shrink-0 items-center gap-3">
+                  <a
+                    href={viewUrl(f)}
+                    target="_blank"
+                    rel="noopener"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-slate-200 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-brand-300 hover:text-brand-700"
+                  >
+                    <Eye className="size-3.5" aria-hidden /> View
+                  </a>
+                  <a
+                    href={f.download_url}
+                    className="text-slate-500 hover:text-brand-700"
+                    aria-label={`Download ${f.original_name}`}
+                  >
+                    <Download className="size-4" aria-hidden />
+                  </a>
+                </span>
               </li>
             ))}
           </ul>
         </section>
+        {sub.can_message && <RequestChange sub={sub} setSub={setSub} />}
         {sub.can_withdraw && <Withdraw sub={sub} setSub={setSub} />}
       </div>
       <Sidebar sub={sub} />
@@ -1330,7 +1361,9 @@ function Sidebar({ sub }: { sub: Submission }) {
             <li key={i} className="relative text-sm">
               <span className="absolute top-1.5 -left-[21px] size-2.5 rounded-full bg-brand-600 ring-4 ring-white" />
               <p className="font-medium text-slate-900">
-                {e.to_status_label || e.event}
+                {e.event === "author_message"
+                  ? "You wrote to the editors"
+                  : e.to_status_label || e.event}
               </p>
               <p className="text-xs text-slate-500">
                 {formatDate(e.created_at)}
@@ -1345,6 +1378,99 @@ function Sidebar({ sub }: { sub: Submission }) {
         </ol>
       </div>
     </aside>
+  );
+}
+
+function RequestChange({
+  sub,
+  setSub,
+}: {
+  sub: Submission;
+  setSub: (s: Submission) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  if (!open)
+    return (
+      <section className="rounded-xl border border-slate-200 p-5">
+        <h2 className="flex items-center gap-2 font-semibold text-slate-900">
+          <MessageSquare className="size-4 text-slate-400" aria-hidden />
+          Need to change something?
+        </h2>
+        <p className="mt-1 text-sm text-slate-600">
+          A submitted paper is locked. If you spotted a mistake, such as a wrong
+          file or a missing co-author, ask the editors. They can return the
+          paper to you so you can fix it.
+        </p>
+        {sent && (
+          <p className="mt-3 text-sm text-emerald-700">
+            Your message was sent to the editors. Their reply will come by email
+            and appear here.
+          </p>
+        )}
+        <Button
+          variant="secondary"
+          className="mt-4"
+          onClick={() => {
+            setOpen(true);
+            setSent(false);
+          }}
+        >
+          Request a change
+        </Button>
+      </section>
+    );
+
+  return (
+    <section className="rounded-xl border border-brand-200 bg-brand-50/40 p-5">
+      <h2 className="font-semibold text-slate-900">Request a change</h2>
+      <p className="mt-1 text-sm text-slate-600">
+        Tell the editors what needs changing and why. They will be emailed and
+        will reply to you.
+      </p>
+      <textarea
+        rows={4}
+        maxLength={2000}
+        className={input}
+        placeholder="For example: I uploaded an older version of the manuscript. Please return the submission so I can replace it."
+        value={message}
+        onChange={(e) => setMessage(e.target.value)}
+        aria-label="Message to the editors"
+      />
+      <p className="mt-1 text-right text-xs text-slate-500">
+        {message.length} / 2000
+      </p>
+      {error && <p className="mt-1 text-sm text-red-700">{error}</p>}
+      <div className="mt-3 flex gap-3">
+        <Button
+          disabled={busy || message.trim().length < 10}
+          onClick={async () => {
+            setBusy(true);
+            const r = await api<Submission>(
+              "POST",
+              `/submissions/${sub.id}/messages/`,
+              { message },
+            );
+            setBusy(false);
+            if (!r.ok) return setError(r.error);
+            setSub(r.data);
+            setMessage("");
+            setError("");
+            setOpen(false);
+            setSent(true);
+          }}
+        >
+          {busy ? "Sending…" : "Send to the editors"}
+        </Button>
+        <Button variant="secondary" onClick={() => setOpen(false)}>
+          Cancel
+        </Button>
+      </div>
+    </section>
   );
 }
 

@@ -97,9 +97,18 @@ export type ArticleDetail = Omit<ArticleSummary, "edition"> & {
   source: string;
 };
 
-export type Paginated<T> = { count: number; next: string | null; previous: string | null; results: T[] };
+export type Paginated<T> = {
+  count: number;
+  next: string | null;
+  previous: string | null;
+  results: T[];
+};
 
-export type ArticleTypeOption = { id: number; name: string; word_limit: number | null };
+export type ArticleTypeOption = {
+  id: number;
+  name: string;
+  word_limit: number | null;
+};
 
 export type SubmissionStatus =
   | "draft"
@@ -160,6 +169,7 @@ export type SubmissionEvent = {
   to_status: string;
   to_status_label: string;
   message: string;
+  from_author: boolean;
   created_at: string;
 };
 
@@ -186,6 +196,7 @@ export type Submission = SubmissionSummary & {
   events: SubmissionEvent[];
   is_author_editable: boolean;
   can_withdraw: boolean;
+  can_message: boolean;
   required_files: string[];
   review_mode: "double_blind" | "single_blind" | "open";
   upload_round: number;

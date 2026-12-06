@@ -250,11 +250,22 @@ class SubmissionAdmin(ModelAdmin):
             return "-"
         return format_html_join(
             "",
-            '<div style="padding:4px 0">Round {} · {} · '
+            '<div style="padding:4px 0">Round {} · {} · {} ({} KB) · '
+            '<a href="/view/submissions/{}/files/{}" target="_blank" rel="noopener" '
+            'style="text-decoration:underline">View</a> · '
             '<a href="/api/v1/submissions/{}/files/{}/download" style="text-decoration:underline">'
-            "{}</a> ({} KB)</div>",
+            "Download</a></div>",
             (
-                (f.round, f.get_kind_display(), obj.pk, f.pk, f.original_name, f.size_bytes // 1024)
+                (
+                    f.round,
+                    f.get_kind_display(),
+                    f.original_name,
+                    f.size_bytes // 1024,
+                    obj.pk,
+                    f.pk,
+                    obj.pk,
+                    f.pk,
+                )
                 for f in files
             ),
         )

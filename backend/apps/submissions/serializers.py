@@ -59,10 +59,22 @@ class FileSerializer(serializers.ModelSerializer):
 
 class EventSerializer(serializers.ModelSerializer):
     to_status_label = serializers.SerializerMethodField()
+    from_author = serializers.SerializerMethodField()
 
     class Meta:
         model = SubmissionEvent
-        fields = ["event", "from_status", "to_status", "to_status_label", "message", "created_at"]
+        fields = [
+            "event",
+            "from_status",
+            "to_status",
+            "to_status_label",
+            "message",
+            "from_author",
+            "created_at",
+        ]
+
+    def get_from_author(self, e) -> bool:
+        return e.actor_id is not None and e.actor_id == e.submission.submitter_id
 
     def get_to_status_label(self, e) -> str:
         return Submission.Status(e.to_status).label if e.to_status else ""
@@ -121,6 +133,7 @@ class SubmissionSerializer(SubmissionListSerializer):
     events = serializers.SerializerMethodField()
     is_author_editable = serializers.BooleanField(read_only=True)
     can_withdraw = serializers.SerializerMethodField()
+    can_message = serializers.SerializerMethodField()
     required_files = serializers.SerializerMethodField()
     review_mode = serializers.CharField(read_only=True)
     upload_round = serializers.SerializerMethodField()
@@ -152,6 +165,7 @@ class SubmissionSerializer(SubmissionListSerializer):
             "events",
             "is_author_editable",
             "can_withdraw",
+            "can_message",
             "required_files",
             "review_mode",
             "upload_round",
@@ -167,8 +181,13 @@ class SubmissionSerializer(SubmissionListSerializer):
         return FileSerializer(s.files.filter(visible_to_authors=True), many=True).data
 
     def get_events(self, s) -> list[dict]:
-        qs = s.events.filter(visibility=SubmissionEvent.Visibility.AUTHORS)
+        qs = s.events.filter(visibility=SubmissionEvent.Visibility.AUTHORS).select_related(
+            "submission"
+        )
         return EventSerializer(qs, many=True).data
+
+    def get_can_message(self, s) -> bool:
+        return s.status in services.AUTHOR_CAN_MESSAGE
 
     def get_can_withdraw(self, s) -> bool:
         return s.status in services.AUTHOR_CAN_WITHDRAW
