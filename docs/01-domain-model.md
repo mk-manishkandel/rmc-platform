@@ -1,0 +1,480 @@
+# 01 — Domain Model (Database Schema)
+
+This is the data model for the RMC Platform. It is written so the **journal** can be built now and **conferences** can be added later without restructuring.
+
+The two central ideas:
+
+- A **Venue** is something that publishes: the journal, or a conference series.
+- An **Edition** is one round of publishing in a venue: a journal issue (regular or special), or one year's conference.
+
+Submissions, peer review, decisions and certificates all hang off an Edition, so the same engine serves both venue types.
+
+---
+
+## 1. Overview diagram
+
+```mermaid
+erDiagram
+    VENUE ||--o{ VOLUME : has
+    VENUE ||--o{ EDITION : has
+    VOLUME ||--o{ EDITION : groups
+    EDITION ||--o{ SECTION : has
+    EDITION ||--o{ SUBMISSION : receives
+    VENUE ||--o{ ROLE_ASSIGNMENT : grants
+    EDITION ||--o{ ROLE_ASSIGNMENT : grants
+    USER ||--o{ ROLE_ASSIGNMENT : holds
+    USER ||--o{ SUBMISSION : submits
+    SUBMISSION ||--o{ SUBMISSION_AUTHOR : lists
+    SUBMISSION ||--o{ SUBMISSION_FILE : has
+    SUBMISSION ||--o{ REVIEW_ROUND : goes_through
+    REVIEW_ROUND ||--o{ REVIEW_ASSIGNMENT : has
+    USER ||--o{ REVIEW_ASSIGNMENT : reviews
+    REVIEW_ASSIGNMENT ||--o| REVIEW : produces
+    REVIEW_ROUND ||--o{ DECISION : ends_with
+    SUBMISSION ||--o{ SUBMISSION_EVENT : logs
+    SUBMISSION ||--o| ARTICLE : becomes
+    EDITION ||--o{ ARTICLE : publishes
+    USER ||--o{ CERTIFICATE : earns
+```
+
+---
+
+## 2. Django apps and models
+
+All models get `id` (BigAutoField), `created_at` and `updated_at` unless noted. Fields marked *(later)* are for conferences and are not built in the journal phases.
+
+### 2.1 `accounts`
+
+**User** (custom user model; email is the login)
+
+| Field | Type | Notes |
+|---|---|---|
+| email | email, unique | Login identifier |
+| given_name, family_name | char | Shown in publications; family name optional for single-name users |
+| title | char, optional | Dr., Prof., … |
+| affiliation | char | Institution |
+| department | char, optional | |
+| country | char(2) | ISO code |
+| orcid_id | char, unique, optional | Verified through ORCID login |
+| bio | text, optional | |
+| photo | image, optional | |
+| expertise | M2M → `Keyword` | Used to suggest reviewers |
+| timezone | char | Default `Asia/Kathmandu` |
+| language | char | Default `en` |
+| is_reviewer_available | bool | Reviewer opt-out |
+| email_verified_at | datetime, optional | |
+| is_staff, is_superuser, is_active | bool | Django defaults |
+
+**Keyword**: `name` (unique, case-insensitive), `slug`. Shared by user expertise and submission keywords.
+
+### 2.2 `venues`
+
+**Venue**
+
+| Field | Type | Notes |
+|---|---|---|
+| kind | enum: `journal`, `conference` | |
+| name | char | "Journal of …" |
+| short_name | char | Acronym, used in reference codes |
+| slug | slug, unique | URL segment (`journal`, `icxx`) |
+| description, aims_and_scope | rich text | |
+| issn_print, issn_online | char, optional | Journal only |
+| doi_prefix | char, optional | When Crossref membership exists |
+| publisher | char | Default "BIC Research Management Cell" |
+| logo, favicon | image, optional | |
+| default_license | enum | Default CC BY 4.0 |
+| contact_email | email | |
+| settings | JSON | Feature toggles, author guidelines, etc. |
+| is_active | bool | |
+
+**Volume** (journal only)
+
+| Field | Type | Notes |
+|---|---|---|
+| venue | FK → Venue | |
+| number | int | Unique per venue |
+| year | int | Unique per venue |
+| title | char, optional | |
+
+**Edition**: an issue, special edition, or conference year.
+
+| Field | Type | Notes |
+|---|---|---|
+| venue | FK → Venue | |
+| volume | FK → Volume, optional | Required for journal editions |
+| kind | enum: `regular`, `special`, `conference` | |
+| number | int, optional | Issue number within the volume |
+| title | char | "Special Edition: AI in Education" |
+| slug | slug | Unique per venue |
+| theme | char, optional | |
+| description | rich text | Shown on the Call for Papers page |
+| cover_image | image, optional | |
+| review_mode | enum: `double_blind`, `single_blind`, `open` | Default `double_blind` |
+| reviewers_per_submission | int | Default 2 |
+| review_due_days | int | Default 21 |
+| cfp_opens_at, cfp_closes_at | datetime | Submissions are accepted only between these |
+| target_publish_date | date, optional | |
+| published_at | datetime, optional | |
+| status | enum, see 3.1 | |
+| copied_from | FK → Edition, optional | Set when created from "copy last year's edition" |
+| settings | JSON | Guidelines, word limits, required declarations |
+| *(later)* event_starts_on, event_ends_on, venue_location, is_online | | Conference fields |
+
+Constraint: an edition accepts submissions only when `status = cfp_open` and the current time is between `cfp_opens_at` and `cfp_closes_at`.
+
+**Section**: a journal section or a conference track.
+
+| Field | Type | Notes |
+|---|---|---|
+| edition | FK → Edition | |
+| title | char | "Computer Science", "Track A: AI" |
+| description | text, optional | |
+| order | int | |
+| is_open | bool | |
+
+**ArticleType**: per venue. Fields: `venue`, `name` (Research Article, Review Article, Short Communication, Case Study, *(later)* Abstract, Poster), `word_limit`, `requires_full_text`, `is_active`.
+
+**RoleAssignment**: who can do what, where.
+
+| Field | Type | Notes |
+|---|---|---|
+| user | FK → User | |
+| venue | FK → Venue | |
+| edition | FK → Edition, optional | Empty = role applies to the whole venue |
+| section | FK → Section, optional | For section editors |
+| role | enum, see below | |
+| is_active | bool | |
+| starts_on, ends_on | date, optional | Editorial board terms |
+
+Roles:
+
+| Role | Scope | Typical use |
+|---|---|---|
+| `admin` | venue | RMC staff: settings, editions, users |
+| `editor_in_chief` | venue | Final decisions, assigns editors |
+| `managing_editor` | venue | Day-to-day operations, screening |
+| `guest_editor` | edition | Runs one special edition, recommends decisions |
+| `section_editor` | edition + section | Handles one section/track |
+| `reviewer_board` | venue | Standing reviewer pool (ad-hoc reviewers need no role) |
+| `copyeditor` | venue or edition | Production |
+| `layout_editor` | venue or edition | Typesetting, galleys |
+
+"Author" is **not** a role. A user is an author of a submission when they submitted it or appear in its author list. Django superusers can access everything.
+
+Unique: (`user`, `venue`, `edition`, `section`, `role`).
+
+**EditorialBoardMember**: public board listing, separate from permissions. Fields: `venue`, `user` (optional), `name`, `position` ("Associate Editor"), `affiliation`, `order`, `is_visible`.
+
+### 2.3 `submissions`
+
+**Submission**
+
+| Field | Type | Notes |
+|---|---|---|
+| edition | FK → Edition | |
+| section | FK → Section, optional | |
+| article_type | FK → ArticleType | |
+| reference_code | char, unique | e.g. `RMC-J-2027-0042` (venue short name, year, sequence) |
+| title | char(500) | |
+| abstract | text | |
+| keywords | M2M → Keyword | |
+| language | char | Default `en` |
+| submitter | FK → User | |
+| handling_editor | FK → User, optional | Editor in charge |
+| status | FSM enum, see 3.2 | |
+| current_round | int | Default 0 (no review yet) |
+| cover_letter | text, optional | |
+| funding_statement | text, optional | |
+| conflict_of_interest | text | Required declaration |
+| ethics_statement | text, optional | |
+| data_availability | text, optional | |
+| license_agreed_at | datetime | Set when the author accepts the license |
+| submitted_at, accepted_at, rejected_at, published_at | datetime, optional | Milestones for reports |
+| withdrawn_reason | text, optional | |
+
+Indexes: (`edition`, `status`), (`handling_editor`, `status`), (`submitter`).
+
+**SubmissionAuthor**: the published author list (may include people without accounts).
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| user | FK → User, optional | Linked when the co-author has an account |
+| order | int | Byline order |
+| given_name, family_name, email | | |
+| affiliation, country | | |
+| orcid_id | char, optional | |
+| is_corresponding | bool | At least one per submission |
+| contribution | text, optional | CRediT roles |
+
+**SubmissionFile**
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| round | int | Which review round the file belongs to (0 = original) |
+| kind | enum | `manuscript`, `anonymized_manuscript`, `supplementary`, `cover_letter`, `response_to_reviewers`, `copyright_form`, `ethics_approval`, `similarity_report`, `review_attachment`, `copyedited`, `proof`, `galley_pdf`, `galley_html` |
+| file | file | Private storage path; never served directly |
+| original_name | char | |
+| size_bytes | bigint | |
+| sha256 | char(64) | Integrity and duplicate detection |
+| mime_type | char | |
+| uploaded_by | FK → User | |
+| visible_to_reviewers | bool | Editor-controlled; only anonymized files are shown in blind review |
+| visible_to_authors | bool | |
+| replaced_by | FK → self, optional | Keeps version history |
+
+**SubmissionEvent**: the human-readable timeline shown on each submission.
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| actor | FK → User, optional | Empty for system actions |
+| event | char | `submitted`, `screening_passed`, `reviewer_invited`, `decision_sent`, … |
+| from_status, to_status | char, optional | For state changes |
+| data | JSON | Details |
+| visibility | enum: `editors`, `editors_and_authors` | Authors never see reviewer identities |
+
+### 2.4 `screening`
+
+**ScreeningCheck**: one per screening pass.
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| checked_by | FK → User | |
+| checklist | JSON | Formatting, scope, anonymization, declarations |
+| similarity_percent | decimal, optional | From the plagiarism tool |
+| similarity_report | FK → SubmissionFile, optional | |
+| outcome | enum: `passed`, `returned_to_author`, `desk_rejected` | |
+| notes_to_author | text, optional | |
+| internal_notes | text, optional | |
+
+### 2.5 `review`
+
+**ReviewForm** and **ReviewQuestion**
+
+| ReviewForm | |
+|---|---|
+| venue | FK |
+| edition | FK, optional (edition-specific override) |
+| name | char |
+| is_default | bool |
+
+| ReviewQuestion | |
+|---|---|
+| form | FK |
+| order | int |
+| label, help_text | text |
+| kind | enum: `scale_1_5`, `yes_no`, `choice`, `text` |
+| choices | JSON, optional |
+| is_required | bool |
+| visible_to_author | bool (scores can be kept editor-only) |
+
+**ReviewRound**: `submission`, `number`, `opened_at`, `closed_at`. Unique (`submission`, `number`).
+
+**ReviewAssignment**
+
+| Field | Type | Notes |
+|---|---|---|
+| round | FK → ReviewRound | |
+| reviewer | FK → User | |
+| invited_by | FK → User | |
+| status | enum | `invited`, `accepted`, `declined`, `cancelled`, `completed` (overdue is calculated from `due_at`) |
+| invited_at, responded_at, due_at, completed_at | datetime | |
+| response_token | char, unique | For one-click accept/decline from email |
+| decline_reason | text, optional | |
+| conflict_declared | bool | Reviewer confirms there is no conflict of interest |
+| reminders_sent | int | |
+| last_reminder_at | datetime, optional | |
+| editor_rating | int 1–5, optional | Review quality, private |
+
+Unique: (`round`, `reviewer`). Validation: the reviewer cannot be an author of the submission, and cannot be the handling editor.
+
+**Review**
+
+| Field | Type | Notes |
+|---|---|---|
+| assignment | 1:1 → ReviewAssignment | |
+| recommendation | enum: `accept`, `minor_revision`, `major_revision`, `reject` | |
+| answers | JSON | Keyed by question id |
+| comments_to_author | text | |
+| comments_to_editor | text, optional | Confidential |
+| attachment | FK → SubmissionFile, optional | Annotated manuscript |
+| submitted_at | datetime | |
+
+### 2.6 `decisions`
+
+**Decision**
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| round | FK → ReviewRound, optional | Empty for desk decisions |
+| kind | enum | `accept`, `minor_revision`, `major_revision`, `reject`, `desk_reject` |
+| is_recommendation | bool | True when a guest/section editor recommends and the editor-in-chief still has to confirm |
+| decided_by | FK → User | |
+| letter_subject, letter_body | text | Generated from a template, editable before sending |
+| revision_due_at | datetime, optional | |
+| sent_at | datetime, optional | |
+| confirmed_by | FK → User, optional | |
+
+### 2.7 `production`
+
+**ProductionTask**
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| kind | enum: `copyedit`, `layout`, `author_proof` | |
+| assignee | FK → User | The author for `author_proof` |
+| status | enum: `pending`, `in_progress`, `done` | |
+| due_at, completed_at | datetime | |
+| notes | text | |
+| result_file | FK → SubmissionFile, optional | |
+
+### 2.8 `publishing`
+
+**Article**: a published submission.
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | 1:1 → Submission | |
+| edition | FK → Edition | |
+| section | FK → Section, optional | |
+| slug | slug | URL |
+| doi | char, unique, optional | |
+| first_page, last_page | int, optional | |
+| article_number | char, optional | e.g. `e2027004` |
+| published_at | datetime | |
+| license | enum | |
+| galley_pdf | FK → SubmissionFile | |
+| view_count, download_count | int | Updated in the background |
+| is_retracted | bool | Plus a `retraction_note` |
+
+The author list and metadata are **snapshotted** when the article is published, so later profile edits don't change the published record.
+
+### 2.9 `notifications`
+
+**EmailTemplate**: `key` (e.g. `review.invitation`), `venue` (optional), `edition` (optional), `language`, `subject`, `body` (Django template syntax), `is_active`. Lookup order: edition → venue → built-in default.
+
+**EmailLog**: `to_email`, `template_key`, `subject`, `submission` (optional), `status` (`queued`, `sent`, `failed`), `error`, `sent_at`.
+
+**Notification** (in-app): `user`, `verb`, `target` (generic relation), `url`, `read_at`.
+
+**MessageThread** and **Message**: per-submission discussions. Each thread has a `kind`:
+- `author_editor`
+- `reviewer_editor`
+- `editorial` (editors only)
+
+The kind sets who can see it. Fields: `submission`, `kind`, `participants` (M2M); and for messages: `thread`, `sender`, `body`, `attachment`, `created_at`.
+
+### 2.10 `certificates`
+
+**Certificate**
+
+| Field | Type | Notes |
+|---|---|---|
+| user | FK | |
+| kind | enum: `reviewer`, `author`, `editor`, *(later)* `participant`, `presenter` | |
+| edition | FK | |
+| submission | FK, optional | |
+| verification_code | char, unique | Printed with a QR code; public verification page |
+| pdf | file | |
+| issued_at | datetime | |
+
+### 2.11 Conferences *(phase 5, reserved)*
+
+`Registration`, `RegistrationType` (student/faculty/international fees), `Payment` (eSewa/Khalti/Fonepay/bank receipt), `Session`, `ScheduleSlot`, `Presentation`, `Attendance`. These link to `Edition` (kind `conference`) and `Submission`.
+
+---
+
+## 3. Workflows (state machines)
+
+### 3.1 Edition status
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> cfp_open : publish call for papers
+    cfp_open --> cfp_closed : cfp_closes_at reached (automatic)
+    cfp_closed --> cfp_open : extend deadline
+    cfp_closed --> in_production : all accepted papers in production
+    in_production --> published : publish edition
+    published --> archived
+```
+
+### 3.2 Submission status
+
+```mermaid
+stateDiagram-v2
+    [*] --> draft
+    draft --> submitted : author submits
+    submitted --> screening : editor starts check
+    screening --> returned_to_author : formatting issues
+    returned_to_author --> submitted : author resubmits
+    screening --> desk_rejected
+    screening --> under_review : passes screening
+    under_review --> revision_requested : minor / major revision
+    revision_requested --> under_review : author submits revision (new round)
+    under_review --> accepted
+    under_review --> rejected
+    accepted --> copyediting
+    copyediting --> proofing : layout done, proof sent
+    proofing --> ready : author approves proof
+    ready --> published : included in published edition
+    draft --> withdrawn
+    submitted --> withdrawn
+    under_review --> withdrawn
+    revision_requested --> withdrawn
+```
+
+Rules enforced in code (django-fsm-2 transitions):
+- Only the submitter can submit, resubmit or withdraw.
+- Screening and decisions require an editor role for that edition.
+- A guest or section editor's decision is saved as a **recommendation**. The editor-in-chief confirms it before the letter is sent. This can be switched off per venue.
+- Every transition writes a `SubmissionEvent` and queues the matching email.
+
+### 3.3 Review assignment
+
+`invited` → `accepted` | `declined` | `cancelled`; `accepted` → `completed` | `cancelled`.
+Reminders (Celery Beat): invitation not answered after 3 days; review due in 3 days; review overdue every 3 days.
+
+---
+
+## 4. Visibility and anonymity rules
+
+| What | Author | Reviewer (double-blind) | Reviewer (single-blind) | Reviewer (open) | Editor |
+|---|---|---|---|---|---|
+| Author names & affiliations | ✅ | ❌ | ✅ | ✅ | ✅ |
+| Original manuscript | ✅ | ❌ (anonymized copy only) | ✅ | ✅ | ✅ |
+| Reviewer identity | ❌ | other reviewers hidden | other reviewers hidden | ✅ | ✅ |
+| Comments to author | ✅ (after decision) | own only | own only | ✅ | ✅ |
+| Confidential comments to editor | ❌ | own only | own only | own only | ✅ |
+| Review scores | only questions marked `visible_to_author` | own only | own only | own only | ✅ |
+
+These rules live in one place in the backend (`permissions` module + API serializers), never in the frontend alone.
+
+Conflict-of-interest guards:
+- An editor who is an author of a submission cannot handle it or see its reviews.
+- A reviewer cannot be an author, the handling editor, or from the same affiliation (warning only).
+
+---
+
+## 5. Reference codes and numbering
+
+- Submission: `{VENUE_SHORT}-{YEAR}-{SEQ:04}` → `RMC-J-2027-0042`. The sequence restarts each year.
+- Certificate: random 10-character code, e.g. `C7K2-9XQ4-M8`.
+- Edition URL: `/journal/vol-5/special-ai-in-education`.
+- Article URL: `/journal/articles/<slug>`, which stays stable forever because DOIs will point to it.
+
+## 6. "Copy last year's special edition"
+
+Creating an edition from an existing one copies:
+- settings, review mode and guidelines
+- sections
+- review form
+- email template overrides
+- role assignments (optional checkbox)
+
+It shifts all dates by one year and sets status to `draft`. It does **not** copy submissions.
