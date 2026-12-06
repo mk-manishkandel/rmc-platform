@@ -69,7 +69,14 @@ All models get `id` (BigAutoField), `created_at` and `updated_at` unless noted. 
 | language | char | Default `en` |
 | is_reviewer_available | bool | Reviewer opt-out |
 | email_verified_at | datetime, optional | |
+| email_bounced_at | datetime, optional | Set when mail to this address hard-bounces |
+| status | enum: `active`, `invited`, `deactivated`, `anonymized` | `invited` = created by an editor (e.g. reviewer invitation), not yet activated |
+| merged_into | FK → self, optional | When two accounts of the same person are merged |
 | is_staff, is_superuser, is_active | bool | Django defaults |
+
+**UserEmail**: extra verified email addresses for one person (people change institutions). Any of them can be used to log in and to match co-author or reviewer invitations, which avoids duplicate accounts. Admins can **merge duplicate accounts**: submissions, reviews and roles move to the kept account.
+
+**Two-factor authentication**: TOTP app plus one-time recovery codes. Required for every editor and admin role; optional for authors and reviewers.
 
 **Keyword**: `name` (unique, case-insensitive), `slug`. Shared by user expertise and submission keywords.
 
@@ -90,6 +97,9 @@ All models get `id` (BigAutoField), `created_at` and `updated_at` unless noted. 
 | logo, favicon | image, optional | |
 | default_license | enum | Default CC BY 4.0 |
 | contact_email | email | |
+| accepts_rolling_submissions | bool | Journal: accept papers all year without choosing an edition (default true) |
+| require_eic_confirmation | bool | Guest/section editor decisions need Editor-in-Chief confirmation (default true) |
+| appeal_window_days | int | Default 30 |
 | settings | JSON | Feature toggles, author guidelines, etc. |
 | is_active | bool | |
 
@@ -128,17 +138,20 @@ All models get `id` (BigAutoField), `created_at` and `updated_at` unless noted. 
 
 Constraint: an edition accepts submissions only when `status = cfp_open` and the current time is between `cfp_opens_at` and `cfp_closes_at`.
 
+**Deadlines and time zones:** all times are stored in UTC. A deadline entered by an admin as a date means **23:59 Nepal time** (Asia/Kathmandu) on that day. It is shown to every user in their own time zone with a countdown ("closes in 3 days, 5 hours"). Admins can extend a deadline; everyone with a draft for that edition is notified.
+
 **Section**: a journal section or a conference track.
 
 | Field | Type | Notes |
 |---|---|---|
-| edition | FK → Edition | |
+| venue | FK → Venue | |
+| edition | FK → Edition, optional | Empty = a permanent journal section, used by rolling submissions and regular issues. Set = a section/track for one edition only |
 | title | char | "Computer Science", "Track A: AI" |
 | description | text, optional | |
 | order | int | |
 | is_open | bool | |
 
-**ArticleType**: per venue. Fields: `venue`, `name` (Research Article, Review Article, Short Communication, Case Study, *(later)* Abstract, Poster), `word_limit`, `requires_full_text`, `is_active`.
+**ArticleType**: per venue. Fields: `venue`, `name` (Research Article, Review Article, Short Communication, Case Study, Editorial, Book Review, Erratum, *(later)* Abstract, Poster), `word_limit`, `requires_full_text`, `is_peer_reviewed` (false for editorials, book reviews and errata, which editors add directly), `author_can_submit` (false for editorial content), `is_active`.
 
 **RoleAssignment**: who can do what, where.
 
@@ -164,10 +177,13 @@ Roles:
 | `reviewer_board` | venue | Standing reviewer pool (ad-hoc reviewers need no role) |
 | `copyeditor` | venue or edition | Production |
 | `layout_editor` | venue or edition | Typesetting, galleys |
+| `observer` | venue | Read-only access to reports and statistics (e.g. RMC head, principal); sees no reviewer identities or confidential comments |
 
 "Author" is **not** a role. A user is an author of a submission when they submitted it or appear in its author list. Django superusers can access everything.
 
 Unique: (`user`, `venue`, `edition`, `section`, `role`).
+
+**Support access:** an admin can "view as" a user to help with a problem. It is read-only, recorded in the audit log, and shown to the user in their account history.
 
 **EditorialBoardMember**: public board listing, separate from permissions. Fields: `venue`, `user` (optional), `name`, `position` ("Associate Editor"), `affiliation`, `order`, `is_visible`.
 
@@ -177,10 +193,15 @@ Unique: (`user`, `venue`, `edition`, `section`, `role`).
 
 | Field | Type | Notes |
 |---|---|---|
-| edition | FK → Edition | |
+| venue | FK → Venue | Always set |
+| edition | FK → Edition, optional | Set when submitted to a call (special edition). **Empty for rolling submissions** to the journal: the editor assigns the edition when scheduling the article for publication |
 | section | FK → Section, optional | |
 | article_type | FK → ArticleType | |
 | reference_code | char, unique | e.g. `RMC-J-2027-0042` (venue short name, year, sequence) |
+| previous_submission | FK → self, optional | Links a new submission to an earlier rejected one ("resubmission") |
+| suggested_reviewers | JSON, optional | Author's suggestions: name, email, affiliation, reason |
+| opposed_reviewers | JSON, optional | People the author asks to exclude, with reason (editor-only) |
+| references | text | Reference list, used later for Crossref metadata |
 | title | char(500) | |
 | abstract | text | |
 | keywords | M2M → Keyword | |
@@ -197,8 +218,20 @@ Unique: (`user`, `venue`, `edition`, `section`, `role`).
 | license_agreed_at | datetime | Set when the author accepts the license |
 | submitted_at, accepted_at, rejected_at, published_at | datetime, optional | Milestones for reports |
 | withdrawn_reason | text, optional | |
+| revised_at | datetime, optional | Last revision received (printed on the article as "Received / Revised / Accepted") |
 
-Indexes: (`edition`, `status`), (`handling_editor`, `status`), (`submitter`).
+Indexes: (`venue`, `status`), (`edition`, `status`), (`handling_editor`, `status`), (`submitter`).
+
+Rules:
+- An editor can **move** a submission to another edition or section (e.g. a special-edition paper that fits better in a regular issue). The move is logged.
+- Duplicate check on submit: same file hash or very similar title from the same author → warning to the editor.
+- After acceptance, an author's withdrawal request needs editor approval.
+
+**Funding**: structured funding data (needed for Crossref). Fields: `submission`, `funder_name`, `funder_id` (Crossref Funder Registry, optional), `award_number`.
+
+**AuthorshipChangeRequest**: adding, removing or reordering authors after submission requires a reason and editor approval. Fields: `submission`, `requested_by`, `proposed_authors` (JSON), `reason`, `status` (`pending`, `approved`, `rejected`), `decided_by`. All co-authors are emailed about the change.
+
+Co-authors listed on a submission receive an email notice ("You have been listed as a co-author…"), so nobody is added without knowing.
 
 **SubmissionAuthor**: the published author list (may include people without accounts).
 
@@ -229,6 +262,15 @@ Indexes: (`edition`, `status`), (`handling_editor`, `status`), (`submitter`).
 | visible_to_reviewers | bool | Editor-controlled; only anonymized files are shown in blind review |
 | visible_to_authors | bool | |
 | replaced_by | FK → self, optional | Keeps version history |
+| scan_status | enum: `pending`, `clean`, `infected`, `error` | Virus scan result; files are unavailable until `clean` |
+| preview_pdf | file, optional | PDF made automatically from DOCX/ODT so reviewers can read in the browser |
+| metadata_stripped | bool | Author names removed from document properties (for blind review) |
+
+Upload rules:
+- The file type is checked from the file's content, not just its extension.
+- Allowed types: PDF, DOCX, ODT, LaTeX/ZIP, images, CSV/XLSX for data.
+- Maximum size per file is a setting (default 50 MB).
+- For double-blind editions, the system strips author names from DOCX/PDF document properties, and warns the editor if the author's name still appears in the text.
 
 **SubmissionEvent**: the human-readable timeline shown on each submission.
 
@@ -295,7 +337,11 @@ Indexes: (`edition`, `status`), (`handling_editor`, `status`), (`submitter`).
 | last_reminder_at | datetime, optional | |
 | editor_rating | int 1–5, optional | Review quality, private |
 
-Unique: (`round`, `reviewer`). Validation: the reviewer cannot be an author of the submission, and cannot be the handling editor.
+Unique: (`round`, `reviewer`). Validation: the reviewer cannot be an author of the submission, and cannot be the handling editor. Reviewers the author opposed are flagged.
+
+Inviting someone without an account: the editor enters name and email. The system creates an **invited (inactive) account**, and the reviewer sets a password when they accept. Nobody needs to register first.
+
+The editor sees a reviewer's **current load** (active assignments) and history (average days, decline rate) before inviting.
 
 **Review**
 
@@ -324,6 +370,24 @@ Unique: (`round`, `reviewer`). Validation: the reviewer cannot be an author of t
 | revision_due_at | datetime, optional | |
 | sent_at | datetime, optional | |
 | confirmed_by | FK → User, optional | |
+
+Revision deadline: the author is reminded 7 days and 1 day before `revision_due_at`. When it passes, the editor is notified and can extend it or mark the submission withdrawn.
+
+**Appeal**: an author's appeal against a rejection (matches the Complaints & Appeals policy).
+
+| Field | Type | Notes |
+|---|---|---|
+| submission | FK | |
+| decision | FK → Decision | The decision being appealed |
+| submitted_by | FK → User | |
+| reason | text | |
+| attachment | FK → SubmissionFile, optional | |
+| status | enum: `received`, `under_consideration`, `upheld`, `overturned` | `overturned` reopens the submission (e.g. new review round) |
+| handled_by | FK → User | Editor-in-Chief, or a different editor than the one who decided |
+| outcome_letter | text | |
+| decided_at | datetime, optional | |
+
+An appeal is allowed once per decision, within 30 days (a venue setting).
 
 ### 2.7 `production`
 
@@ -355,16 +419,49 @@ Unique: (`round`, `reviewer`). Validation: the reviewer cannot be an author of t
 | published_at | datetime | |
 | license | enum | |
 | galley_pdf | FK → SubmissionFile | |
-| view_count, download_count | int | Updated in the background |
-| is_retracted | bool | Plus a `retraction_note` |
+| view_count, download_count | int | Updated in the background; bots and repeat clicks filtered (COUNTER-style) |
+| status | enum: `published`, `corrected`, `retracted` | |
+| received_at, revised_at, accepted_at | date | Printed on the article |
+| references | text | Snapshot of the reference list |
+| version | int | Increases when a corrected file replaces the PDF; old versions remain downloadable |
 
 The author list and metadata are **snapshotted** when the article is published, so later profile edits don't change the published record.
+
+**Not every article comes from peer review.** `ArticleType.is_peer_reviewed = false` covers editorials, guest editor introductions, book reviews and errata. Editors add these directly in the table-of-contents builder, and they skip review.
+
+**ArticleNotice**: corrections, expressions of concern and retractions, linked both ways and shown on the article page.
+
+| Field | Type | Notes |
+|---|---|---|
+| article | FK → Article | The article being corrected/retracted |
+| kind | enum: `correction`, `expression_of_concern`, `retraction` | |
+| notice_article | FK → Article, optional | The published notice itself (it gets its own DOI) |
+| body | text | |
+| published_at | datetime | |
+
+Retracted articles stay online with a clear "RETRACTED" watermark and banner. They are never deleted (COPE guidance).
+
+**EditionPDF** *(optional, phase 2)*: a full-issue PDF with cover, table of contents and all articles, generated when an edition is published.
+
+**Announcement**: news on the journal or portal home page (new call for papers, deadline extension, edition published). Fields: `venue` (optional), `title`, `body`, `publish_at`, `expires_at`, `is_pinned`.
+
+**AlertSubscription** *(phase 4)*: readers opt in to "new edition published" and "new call for papers" emails. Requires a double opt-in, and every email has an unsubscribe link.
+
+**DOIDeposit** *(phase 3)*: log of each Crossref deposit. Fields: `article` or `edition`, `batch_id`, `xml`, `status` (`pending`, `success`, `failed`), `response`, `submitted_at`.
 
 ### 2.9 `notifications`
 
 **EmailTemplate**: `key` (e.g. `review.invitation`), `venue` (optional), `edition` (optional), `language`, `subject`, `body` (Django template syntax), `is_active`. Lookup order: edition → venue → built-in default.
 
-**EmailLog**: `to_email`, `template_key`, `subject`, `submission` (optional), `status` (`queued`, `sent`, `failed`), `error`, `sent_at`.
+**EmailLog**: `to_email`, `template_key`, `subject`, `submission` (optional), `status` (`queued`, `sent`, `failed`, `bounced`), `error`, `sent_at`.
+
+Email rules:
+- Workflow emails (decisions, invitations) always send.
+- Non-essential emails (alerts, digests) respect the user's preferences and include an unsubscribe link.
+- Addresses that hard-bounce are flagged on the user profile, so editors know a reviewer did not get the invitation.
+- Users can choose **instant** emails or a **daily digest** for non-urgent notifications.
+
+**NotificationPreference**: `user`, `event_key`, `channel` (`email`, `in_app`), `frequency` (`instant`, `daily_digest`, `off`). Essential workflow emails cannot be turned off.
 
 **Notification** (in-app): `user`, `verb`, `target` (generic relation), `url`, `read_at`.
 
@@ -500,6 +597,9 @@ stateDiagram-v2
     submitted --> withdrawn
     under_review --> withdrawn
     revision_requested --> withdrawn
+    accepted --> withdrawn : editor approves author request
+    rejected --> under_review : appeal overturned (new round)
+    desk_rejected --> screening : appeal overturned
 ```
 
 Rules enforced in code (django-fsm-2 transitions):

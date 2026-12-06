@@ -14,3 +14,4 @@ Status: planning and scaffolding.
 - [00 — Project decisions](docs/00-decisions.md): scope, stack, hosting, URLs
 - [01 — Domain model](docs/01-domain-model.md): database schema, workflows, anonymity rules
 - [02 — Screen list](docs/02-screens.md): every screen by role, with delivery phase
+- [03 — Platform requirements](docs/03-platform-requirements.md): security, files, indexing, operations, training

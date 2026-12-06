@@ -28,13 +28,19 @@ All logged-in screens live under `/dashboard`. A person with several roles sees 
 | `/journal/call-for-papers/<edition>` | Call for papers detail | Theme, guest editors, deadlines (countdown), sections, **Submit** button | 1 |
 | `/journal/archive` | Archive | Volumes → editions, filter by year | 2 |
 | `/journal/vol-<n>/<edition>` | Edition table of contents | Cover, editorial, articles by section | 2 |
-| `/journal/articles/<slug>` | Article page | Title, authors + ORCID, abstract, keywords, PDF, citation export (APA/BibTeX/RIS), license, DOI, Google Scholar meta tags | 2 |
+| `/journal/articles/<slug>` | Article page | Title, authors + ORCID, affiliations, abstract, keywords, Received/Revised/Accepted/Published dates, PDF (with version history), citation export (APA/MLA/BibTeX/RIS), license, DOI, funding, references, views/downloads, correction/retraction notices, Google Scholar meta tags | 2 |
+| `/journal/submit` | How to submit | Explains rolling submissions vs. special-edition calls, links to guidelines, **Submit a paper** button | 1 |
+| `/journal/news` and `/journal/news/<slug>` | Announcements | Calls for papers, deadline extensions, new editions | 2 |
+| `/journal/reviewers` | Reviewer acknowledgement | Yearly thank-you list of reviewers (only those who agree to be listed) | 4 |
+| `/journal/alerts` | Email alerts sign-up | New edition / new call for papers alerts (double opt-in, unsubscribe link) | 4 |
 | `/journal/search` | Search | Full-text search over published articles | 2 |
 | `/contact` | Contact | RMC contact details, editorial office email, contact form (with spam protection) | 2 |
 | `/faq` | FAQ | Common questions for authors and reviewers | 2 |
 | `/certificates/verify/<code>` | Certificate verification | Confirms a certificate is genuine | 4 |
 | `/review/respond/<token>` | Reviewer invitation response | One-click accept/decline from email (login required to then review) | 1 |
 | `/conferences/...` | Conference sites | Program, registration, proceedings | 5 |
+| `/feed.xml`, `/sitemap.xml`, `/robots.txt`, `/api/oai` | Machine-readable | RSS feed, sitemap, search-engine rules, OAI-PMH for indexers | 2 / 3 |
+| 404 / 403 / 500 / maintenance | Error pages | Friendly messages with links back | 1 |
 
 ## 1a. Policy & legal pages (public)
 
@@ -83,22 +89,28 @@ Every page below is **editable by admins** from `/dashboard/admin/pages` (no cod
 | `/login` | Log in | Email/password, Google, ORCID | 1 |
 | `/register` | Register | Name, email, affiliation, country, password; terms consent | 1 |
 | `/verify-email` | Email verification | | 1 |
+| `/activate/<token>` | Activate invited account | Invited reviewers/co-authors set a password and confirm their profile | 1 |
+| `/accept-policies` | Accept updated policies | Shown at login when Terms or Privacy changed significantly | 1 |
 | `/forgot-password`, `/reset-password` | Password reset | | 1 |
-| `/dashboard/profile` | Profile | Name, title, affiliation, ORCID link, photo, bio, expertise keywords, timezone | 1 |
+| `/dashboard/profile` | Profile | Name, title, affiliation, ORCID link, photo, bio, expertise keywords, timezone, extra email addresses | 1 |
 | `/dashboard/profile/security` | Security | Change password, 2FA (required for editors/admins), active sessions | 1 |
 | `/dashboard/profile/privacy` | Privacy & data | Download my data (JSON/ZIP), request account deletion, see which policy versions I accepted and when, email preferences (non-essential emails), reviewer availability toggle | 1 |
 | `/dashboard/notifications` | Notifications | In-app notification list | 1 |
+| `/dashboard/profile/notifications` | Notification settings | Instant vs. daily digest per event type; essential emails cannot be turned off | 4 |
 
 ## 3. Author
 
 | Route | Screen | Purpose | Phase |
 |---|---|---|---|
 | `/dashboard` | Author home | My submissions with status chips, actions needed (revision due, proof to approve), open calls | 1 |
-| `/dashboard/submit` | Choose edition | Pick an open edition and section | 1 |
-| `/dashboard/submissions/<id>/edit` | **Submission wizard** | Steps: 1) Edition, section & article type → 2) Title, abstract, keywords → 3) Authors (add/reorder, corresponding author, ORCID) → 4) Files (manuscript, anonymized copy if double-blind, supplementary) → 5) Declarations (conflict of interest, funding, ethics, data availability, license) → 6) Review & submit. Autosaves as a draft. | 1 |
+| `/dashboard/submit` | Choose where to submit | **Regular submission** to the journal (rolling) or an **open special-edition call**; then section and article type | 1 |
+| `/dashboard/submissions/<id>/edit` | **Submission wizard** | Steps: 1) Edition, section & article type → 2) Title, abstract, keywords → 3) Authors (add/reorder, corresponding author, ORCID, CRediT contributions) → 4) Files (manuscript, anonymized copy if double-blind, supplementary; virus scan and preview) → 5) Suggested and opposed reviewers (optional) → 6) Declarations (conflict of interest, funding with award numbers, ethics, data availability, AI-use, license) → 7) Review & submit. Autosaves as a draft; co-authors are emailed after submission. | 1 |
 | `/dashboard/submissions/<id>` | Submission detail (author view) | Status timeline, files, decision letters, reviewer comments (anonymized), messages with the editor, withdraw | 1 |
 | `/dashboard/submissions/<id>/revise` | Submit revision | Upload revised manuscript + response to reviewers (point-by-point) | 1 |
 | `/dashboard/submissions/<id>/proof` | Proof approval | View proof PDF, approve or list corrections | 2 |
+| `/dashboard/submissions/<id>/authorship-change` | Authorship change request | Propose added/removed/reordered authors with a reason; editor approves | 1 |
+| `/dashboard/submissions/<id>/appeal` | Appeal a decision | Available within the appeal window after a rejection | 2 |
+| `/dashboard/submissions/<id>/withdraw` | Withdraw | Reason required; after acceptance it becomes a request to the editor | 1 |
 | `/dashboard/certificates` | My certificates | Download author/reviewer certificates | 4 |
 
 ## 4. Reviewer
@@ -119,15 +131,21 @@ Each editor sees only the editions and sections their role covers.
 | `/dashboard/editorial` | Editorial dashboard | Counters by status, overdue reviews, decisions waiting, submissions needing reviewers, recent activity | 1 |
 | `/dashboard/editorial/submissions` | **Submission queue** | Table with filters (edition, section, status, editor, date), search, bulk assign editor, export CSV | 1 |
 | `/dashboard/editorial/submissions/<id>` | **Submission workspace** | Tabs below | 1 |
-| ↳ Overview | | Metadata, authors, files (versioned), status, handling editor, timeline | 1 |
+| ↳ Overview | | Metadata, authors, files (versioned, scan status, previews), status, handling editor, timeline, duplicate warnings; **move to another edition/section** | 1 |
 | ↳ Screening | | Checklist, similarity % and report upload, pass / return to author / desk reject | 1 |
-| ↳ Reviewers | | Suggested reviewers (matching keywords, workload, conflicts flagged), search pool, invite new by email, assignment status, send reminder, extend due date, cancel | 1 |
+| ↳ Reviewers | | Suggested reviewers (matching keywords, author suggestions, current load, past turnaround; conflicts and opposed reviewers flagged), search pool, invite new person by email (creates an invited account), assignment status, send reminder, extend due date, cancel | 1 |
 | ↳ Reviews | | Side-by-side reviews per round, scores, recommendations, rate review quality | 1 |
 | ↳ Decision | | Choose decision → letter generated from template (editable, includes reviewer comments) → send, or save as recommendation for the EIC | 1 |
 | ↳ Messages | | Threads with author, with each reviewer, and editorial-only notes | 1 |
 | ↳ Production | | Assign copyeditor/layout, upload proof, send to author, upload final galley, schedule into edition | 2 |
 | ↳ History | | Full audit timeline | 1 |
 | `/dashboard/editorial/recommendations` | Pending recommendations (EIC) | Confirm or change decisions recommended by guest/section editors | 1 |
+| `/dashboard/editorial/requests` | Author requests | Authorship changes and withdrawal-after-acceptance requests to approve | 1 |
+| `/dashboard/editorial/appeals` | Appeals | Appeals queue; handled by a different editor than the one who decided | 2 |
+| `/dashboard/editorial/schedule` | Accepted papers awaiting an edition | Assign accepted rolling submissions to an upcoming regular edition | 2 |
+| `/dashboard/editorial/editorial-content/new` | Add editorial content | Editorials, guest editor introductions, book reviews (no peer review) | 2 |
+| `/dashboard/editorial/notices` | Corrections & retractions | Publish a correction, expression of concern or retraction linked to an article | 2 |
+| `/dashboard/editorial/announcements` | Announcements | Create/schedule news items | 2 |
 | `/dashboard/editorial/reviewers` | Reviewer pool | All reviewers, expertise, active load, average turnaround, quality rating, add/invite new reviewer | 1 |
 | `/dashboard/editorial/editions/<id>/toc` | Edition table of contents builder | Order articles, assign pages/article numbers, editorial note, publish edition | 2 |
 
@@ -141,7 +159,8 @@ Each editor sees only the editions and sections their role covers.
 | `/dashboard/admin/editions` | Editions list | All editions with status and submission counts | 1 |
 | `/dashboard/admin/editions/new` | **Create edition** | Start blank or **copy a previous edition**; kind, title, theme, review mode, dates, sections, guest editors | 1 |
 | `/dashboard/admin/editions/<id>` | Edition settings | Details, sections, review form, deadlines, open/close CFP, edition email overrides | 1 |
-| `/dashboard/admin/people` | Users & roles | Search users, assign/remove roles per venue/edition/section, deactivate | 1 |
+| `/dashboard/admin/people` | Users & roles | Search users, assign/remove roles per venue/edition/section, deactivate, **merge duplicate accounts**, "view as" (read-only, logged), resend activation | 1 |
+| `/dashboard/admin/sections` | Journal sections | Permanent sections used by rolling submissions | 1 |
 | `/dashboard/admin/editorial-board` | Editorial board (public listing) | | 2 |
 | `/dashboard/admin/article-types` | Article types | | 1 |
 | `/dashboard/admin/review-forms` | Review forms | Build forms with scored and text questions | 1 |
@@ -152,8 +171,17 @@ Each editor sees only the editions and sections their role covers.
 | `/dashboard/admin/email-log` | Email log | Delivery status, resend failed | 4 |
 | `/dashboard/admin/reports` | Reports | Submissions per edition, acceptance rate, time to first decision, review turnaround, reviewer performance, author countries; CSV/PDF export | 4 |
 | `/dashboard/admin/certificates` | Certificates | Templates, bulk issue for an edition | 4 |
-| `/dashboard/admin/integrations` | Integrations | ORCID, Crossref DOI, similarity check, SMTP status | 3 |
+| `/dashboard/admin/integrations` | Integrations | ORCID, Crossref DOI (deposit log, retry), similarity check, SMTP status | 3 |
+| `/dashboard/admin/audit-log` | Audit log | Search all changes by user, object, date | 1 |
+| `/dashboard/admin/system` | System | Maintenance mode, site-wide banner, upload limits, health of database/worker/virus scanner/email | 1 |
+| `/dashboard/admin/import` | Import past issues | CSV + PDFs → volumes, editions, articles (with preview and error report) | 2 |
 | `/admin/` | Django back office | Superuser-only raw data access | 1 |
+
+## 6a. Observer (read-only)
+
+| Route | Screen | Purpose | Phase |
+|---|---|---|---|
+| `/dashboard/reports` | Reports (read-only) | Same reports as admin, without reviewer identities or confidential content | 4 |
 
 ## 7. Production (Copyeditor / Layout editor)
 
@@ -176,6 +204,8 @@ These are built once in `frontend/components` and reused everywhere:
 - Person picker: search users and invite by email
 - Date/deadline display in the viewer's timezone, with a countdown
 - Empty states, loading skeletons, error boundaries, toasts, confirm dialogs
+- Cloudflare Turnstile widget (bot protection) on public forms
+- Site-wide banner and maintenance page
 
 ## 9. Email notifications (templates)
 
@@ -183,6 +213,17 @@ These are built once in `frontend/components` and reused everywhere:
 |---|---|---|
 | `account.verify_email` | User | Registration |
 | `submission.received` | Author, corresponding author | Submitted |
+| `submission.coauthor_notice` | Each co-author | Listed on a submission |
+| `account.invited` | Invited reviewer / co-author | Account created by an editor |
+| `file.infected` | Uploader, editor | Virus found in an upload |
+| `submission.moved` | Author | Moved to another edition/section |
+| `authorship.change_requested` / `authorship.change_decided` | Editor / all authors | Authorship change |
+| `appeal.received` / `appeal.decided` | Editor-in-Chief / author | Appeal |
+| `revision.overdue` | Editor | Revision deadline passed |
+| `edition.deadline_extended` | Authors with drafts | Call for papers extended |
+| `policy.updated` | All users | Terms/Privacy changed (requires re-acceptance) |
+| `privacy.request_received` / `privacy.request_completed` | User | Data export / deletion |
+| `alerts.new_edition` / `alerts.new_cfp` | Subscribers | Reader alerts (opt-in) |
 | `submission.new_for_editor` | Handling / managing editor | Submitted |
 | `screening.returned` | Author | Returned to author |
 | `decision.desk_reject` | Author | Desk rejected |
