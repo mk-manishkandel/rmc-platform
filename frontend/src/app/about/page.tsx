@@ -63,7 +63,7 @@ const RMC: Member[] = [
 
 const COMMITTEE: Member[] = [
   ["Kapil Deb Subedi, PhD", "Chairperson", "Associate Professor", "PhD"],
-  ["Ananda Bahadur Chand", "Member", "Assistant Professor", "PhD Scholar"],
+  ["Ananda Bahadur Chand, PhD", "Member", "Assistant Professor", "PhD"],
   ["Yamuna Kandel, PhD", "Member", "Assistant Professor", "PhD"],
   ["Karna Bir Poudel, PhD", "Member", "Associate Professor", "PhD"],
   ["Sunil Pokharel, PhD", "Member Secretary", "Associate Professor", "PhD"],
