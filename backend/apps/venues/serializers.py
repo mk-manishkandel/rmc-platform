@@ -97,6 +97,7 @@ class VolumeSerializer(serializers.ModelSerializer):
 
 class EditionSummarySerializer(serializers.ModelSerializer):
     volume = VolumeSerializer(read_only=True)
+    cover_image = MediaURLField(read_only=True)
     article_count = serializers.SerializerMethodField()
     is_accepting_submissions = serializers.BooleanField(read_only=True)
 

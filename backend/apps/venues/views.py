@@ -78,9 +78,13 @@ class EditionDetailView(generics.RetrieveAPIView):
 
 
 @cache_control(public=True, max_age=86400)
-def venue_media(request, path):
-    """Serve journal logos, which are public. Nothing else in MEDIA_ROOT is served here."""
-    response = serve(request, path, document_root=Path(settings.MEDIA_ROOT) / "venues")
+def public_media(request, folder, path):
+    """Serve journal logos and issue covers, which are public.
+
+    The URL pattern only admits those two folders; nothing else in MEDIA_ROOT
+    (manuscripts above all) is reachable here.
+    """
+    response = serve(request, path, document_root=Path(settings.MEDIA_ROOT) / folder)
     # Belt and braces for SVG: even if one slipped past the upload check, nothing runs.
     response["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
     response["X-Content-Type-Options"] = "nosniff"

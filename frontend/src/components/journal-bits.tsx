@@ -80,10 +80,10 @@ export function EditionCard({
 }: {
   journal: string;
   edition: EditionSummary;
-  /** The journal's square icon; the issue's own cover wins if it has one. */
+  /** The journal's square icon; the issue cover is used only when there is no icon. */
   icon?: string | null;
 }) {
-  const image = edition.cover_image || icon;
+  const image = icon || edition.cover_image;
   return (
     <Link
       href={`/journals/${journal}/issues/${edition.slug}`}

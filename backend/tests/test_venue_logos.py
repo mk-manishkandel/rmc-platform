@@ -53,5 +53,24 @@ def test_logos_are_public_and_nothing_else_is(client, journal, settings, tmp_pat
     assert data["logo"].startswith("/api/media/venues/") and data["icon"] is None
     r = client.get(data["logo"])
     assert r.status_code == 200 and b"<svg" in b"".join(r.streaming_content)
-    for path in ("submissions/secret.pdf", "venues/../submissions/secret.pdf"):
+    for path in (
+        "submissions/secret.pdf",
+        "venues/../submissions/secret.pdf",
+        "editions/../submissions/secret.pdf",
+    ):
         assert client.get(f"/api/media/{path}").status_code == 404
+
+
+def test_issue_covers_use_site_relative_urls(client, journal, settings, tmp_path):
+    from apps.venues.models import Edition
+
+    settings.MEDIA_ROOT = str(tmp_path)
+    png = b"\x89PNG\r\n\x1a\n" + b"0" * 32
+    ed = Edition.objects.create(
+        venue=journal, slug="vol-9", title="Vol. 9", status=Edition.Status.PUBLISHED
+    )
+    ed.cover_image.save("cover.png", SimpleUploadedFile("cover.png", png), save=True)
+    data = client.get("/api/v1/journals/bic-jom/editions/").json()
+    cover = next(e for e in data if e["slug"] == "vol-9")["cover_image"]
+    assert cover == "/api/media/editions/cover.png"
+    assert client.get(cover).status_code == 200
