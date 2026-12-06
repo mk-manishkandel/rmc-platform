@@ -161,6 +161,8 @@ CSRF_COOKIE_SAMESITE = "Lax"
 SESSION_COOKIE_AGE = 60 * 60 * 24 * 14  # 2 weeks; editors get shorter sessions later
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
+# Traefik redirects HTTP to HTTPS and sends HSTS (deploy/traefik), so Django need not.
+SILENCED_SYSTEM_CHECKS = ["security.W004", "security.W008"]
 
 # --- REST framework ---------------------------------------------------------
 REST_FRAMEWORK = {
@@ -300,6 +302,20 @@ LOGGING = {
     "formatters": {
         "plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"},
     },
-    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "handlers": {
+        "console": {"class": "logging.StreamHandler", "formatter": "plain"},
+        "mail_admins": {
+            "class": "django.utils.log.AdminEmailHandler",
+            "level": "ERROR",
+            "filters": ["require_debug_false"],
+        },
+    },
+    "filters": {"require_debug_false": {"()": "django.utils.log.RequireDebugFalse"}},
     "root": {"handlers": ["console"], "level": env("LOG_LEVEL", default="INFO")},
+    "loggers": {
+        "django.request": {"handlers": ["console", "mail_admins"], "propagate": False},
+        "celery": {"handlers": ["console", "mail_admins"], "propagate": False},
+    },
 }
+# Who gets an email when the site hits a server error: ADMINS=a@x.np,b@y.np
+ADMINS = [(addr, addr) for addr in env.list("ADMINS", default=[])]

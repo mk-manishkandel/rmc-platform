@@ -1,0 +1,8 @@
+[Unit]
+Description=RMC nightly database and media backup
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/bash /opt/rmc-journal/app/deploy/backup.sh nightly

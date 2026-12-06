@@ -3,7 +3,12 @@
 # Run from /opt/rmc-journal/app/deploy with the .env file next to this one.
 name: rmc
 
+x-logging: &logging
+  driver: json-file
+  options: { max-size: "10m", max-file: "5" }
+
 x-backend: &backend
+  logging: *logging
   build: ../backend
   image: rmc-api:latest
   env_file: .env
@@ -16,6 +21,7 @@ x-backend: &backend
 
 services:
   frontend:
+    logging: *logging
     build:
       context: ../frontend
       args: { API_INTERNAL_URL: "http://api:8000" }
@@ -46,6 +52,7 @@ services:
     mem_limit: 256m
 
   postgres:
+    logging: *logging
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
@@ -61,6 +68,7 @@ services:
     mem_limit: 768m
 
   redis:
+    logging: *logging
     image: redis:7-alpine
     restart: unless-stopped
     command: ["redis-server", "--appendonly", "yes", "--maxmemory", "200mb",

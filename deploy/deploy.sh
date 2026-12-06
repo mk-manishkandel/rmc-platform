@@ -8,10 +8,9 @@ git -C .. fetch --quiet origin "$REF"
 git -C .. checkout --quiet --detach FETCH_HEAD
 echo "Deploying $(git -C .. log --oneline -1)"
 
-if docker compose ps --status running postgres | grep -q postgres; then
-  ts=$(date +%Y%m%d-%H%M%S)
-  docker compose exec -T postgres pg_dump -U rmc -Fc rmc > "/opt/rmc-journal/backups/pre-deploy-$ts.dump"
-  ls -1t /opt/rmc-journal/backups/pre-deploy-*.dump | tail -n +15 | xargs -r rm --
+# (Not `ps | grep -q`: with pipefail, grep exiting early made this check fail silently.)
+if [ -n "$(docker compose ps --status running -q postgres)" ]; then
+  bash ./backup.sh pre-deploy
 fi
 
 docker compose build --pull

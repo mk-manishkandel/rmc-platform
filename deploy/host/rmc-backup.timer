@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the RMC backup every night (before the 21:00 and 6-hourly Proxmox backups pick it up)
+
+[Timer]
+OnCalendar=*-*-* 02:30
+Persistent=true
+
+[Install]
+WantedBy=timers.target
