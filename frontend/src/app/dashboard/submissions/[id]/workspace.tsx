@@ -389,6 +389,9 @@ function DetailsStep({
   const words = form.abstract.trim()
     ? form.abstract.trim().split(/\s+/).length
     : 0;
+  const titleWords = form.title.trim()
+    ? form.title.trim().split(/\s+/).length
+    : 0;
   const kw = form.keywords
     .split(/[,;]/)
     .map((k) => k.trim())
@@ -439,7 +442,12 @@ function DetailsStep({
         name="title"
         required
         value={form.title}
-        error={fields.title?.[0]}
+        hint={`${titleWords} of at most 12 words`}
+        error={
+          titleWords > 12
+            ? `Shorten the title to 12 words (now ${titleWords}).`
+            : fields.title?.[0]
+        }
         onChange={(e) => setForm({ ...form, title: e.target.value })}
       />
       <div>
@@ -459,10 +467,12 @@ function DetailsStep({
         <p
           className={cn(
             "mt-1 text-xs",
-            words && words < 50 ? "text-amber-700" : "text-slate-500",
+            words && (words < 150 || words > 250)
+              ? "text-amber-700"
+              : "text-slate-500",
           )}
         >
-          {words} words · at least 50, usually 150–250
+          {words} words · 150–250 required
         </p>
       </div>
       <Field
@@ -952,7 +962,7 @@ function StatementsStep({
       <div className="space-y-3 rounded-xl border border-slate-200 p-5">
         {box(
           "declared_original",
-          "This paper is original, has not been published before, and is not under review elsewhere.",
+          "This paper is original, free of plagiarism and written in English, follows APA 7th edition, and has not been published or submitted elsewhere.",
         )}
         {box(
           "declared_authors_agree",

@@ -15,6 +15,10 @@ from apps.venues.models import Edition, RoleAssignment
 from .models import Submission, SubmissionCounter, SubmissionEvent, SubmissionFile
 from .tasks import send_email
 
+# From the journal's author guidelines (RMC notice 313-082/083).
+TITLE_MAX_WORDS = 12
+ABSTRACT_WORDS = (150, 250)
+
 S = Submission.Status
 
 # Status changes an editor may make (from -> allowed targets). See docs/01, section 3.2.
@@ -119,11 +123,19 @@ def check_ready(sub: Submission) -> list[Problem]:
         problems.append(Problem("article_type", "Choose the type of article."))
     elif not sub.article_type.author_can_submit or sub.article_type.venue_id != sub.venue_id:
         problems.append(Problem("article_type", "This article type cannot be submitted."))
+    title_words = len(sub.title.split())
     if len(sub.title.strip()) < 10:
         problems.append(Problem("title", "Enter the full title."))
+    elif title_words > TITLE_MAX_WORDS:
+        problems.append(
+            Problem("title", f"Shorten the title to {TITLE_MAX_WORDS} words (now {title_words}).")
+        )
     words = len(sub.abstract.split())
-    if words < 50:
-        problems.append(Problem("abstract", "The abstract should be at least 50 words."))
+    low, high = ABSTRACT_WORDS
+    if not low <= words <= high:
+        problems.append(
+            Problem("abstract", f"The abstract should be {low}–{high} words (now {words}).")
+        )
     n_kw = sub.keywords.count()
     if not 4 <= n_kw <= 6:
         problems.append(Problem("keywords", "Add 4 to 6 keywords."))

@@ -7,51 +7,109 @@ import { api } from "@/lib/api";
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Submit a paper" };
 
-const CHECKLIST = [
-  "The article is original and not submitted or published anywhere else.",
-  "It follows the journal's prescribed format (APA referencing).",
+// From the RMC call-for-papers notice (Ref. 313-082/083, 2 January 2026).
+const REQUIREMENTS = [
+  "Original, plagiarism-free work written in English, not published or under review elsewhere.",
+  "Strictly follows APA 7th edition and the journal's prescribed format.",
+  "5,000–7,000 words, excluding references and author information.",
   "All authors have agreed to the submission and the author list.",
-  "An abstract and 4–6 keywords are included.",
 ];
+
+const STRUCTURE = [
+  ["Title", "At most 12 words"],
+  [
+    "Author details",
+    "Names, affiliations and emails, on a separate title page",
+  ],
+  ["Abstract", "150–250 words"],
+  ["Keywords", "4–6"],
+  ["Introduction", "Including the literature review"],
+  ["Methodology", ""],
+  ["Results and discussion", ""],
+  ["Conclusion", ""],
+  ["References", "APA 7th edition"],
+  ["Appendices", "If any"],
+] as const;
+
+const FORMATTING = [
+  ["Font", "Times New Roman, 12 point"],
+  ["Spacing", "Double-spaced"],
+  ["Referencing", "APA 7th edition"],
+  ["Length", "5,000–7,000 words"],
+] as const;
 
 const STEPS = [
-  ["Submit online", "Fill in the details, add your co-authors and upload your manuscript. You get a reference number straight away."],
-  ["Editorial check", "The editors confirm the paper fits the journal's scope and format."],
-  ["Peer review", "Independent reviewers assess the paper; you may be asked to revise it."],
-  ["Publication", "Accepted papers are published open access on NepJOL with a DOI."],
+  [
+    "Submit online",
+    "Fill in the details, add your co-authors and upload your manuscript. You get a reference number straight away.",
+  ],
+  [
+    "Editorial check",
+    "The editors confirm the paper fits the journal's scope and format.",
+  ],
+  [
+    "Double-blind peer review",
+    "Reviewers and authors do not know each other. Revise within the timeframe the editors give you.",
+  ],
+  [
+    "Decision and publication",
+    "The Editorial Board has final authority. Accepted papers are published open access on NepJOL with a DOI.",
+  ],
 ];
 
-export default async function SubmitPage({ params }: { params: Promise<{ journal: string }> }) {
+export default async function SubmitPage({
+  params,
+}: {
+  params: Promise<{ journal: string }>;
+}) {
   const journal = await api.journal((await params).journal);
   const facts = [
     journal.issn_online && ["ISSN (online)", journal.issn_online],
-    journal.publishing_host === "nepjol" && ["Published on", "NepJOL, with DOIs"],
-    journal.default_license && ["Licence", journal.default_license.replace(/-/g, " ")],
+    journal.publishing_host === "nepjol" && [
+      "Published on",
+      "NepJOL, with DOIs",
+    ],
+    journal.default_license && [
+      "Licence",
+      journal.default_license.replace(/-/g, " "),
+    ],
   ].filter(Boolean) as [string, string][];
 
   return (
     <Container className="grid gap-10 py-10 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-14">
       <div className="min-w-0">
-        <h2 className="font-serif text-2xl font-semibold text-slate-900">Submit a paper</h2>
+        <h2 className="font-serif text-2xl font-semibold text-slate-900">
+          Submit a paper
+        </h2>
         <p className="mt-3 text-slate-700">
-          {journal.name} invites original, research-based articles in management and related
-          multidisciplinary fields from researchers and scholars.
+          {journal.name} invites original, research-based articles in management
+          and related multidisciplinary fields from researchers and scholars.
         </p>
         <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3 rounded-xl bg-brand-50 p-5 ring-1 ring-brand-100">
           <p className="min-w-0 flex-1 text-sm text-brand-900">
-            <strong className="font-semibold">Submit online.</strong> Create a free account, fill in
-            the details and upload your files. You can save a draft, and you can follow every step of
-            the review from your dashboard.
+            <strong className="font-semibold">Submit online.</strong> Create a
+            free account, fill in the details and upload your files. You can
+            save a draft, and you can follow every step of the review from your
+            dashboard.
           </p>
-          <ButtonLink href={`/submit?journal=${journal.slug}`}>Start a submission</ButtonLink>
+          <ButtonLink href={`/submit?journal=${journal.slug}`}>
+            Start a submission
+          </ButtonLink>
         </div>
 
         {journal.open_calls.length > 0 && (
           <section className="mt-10">
-            <h3 className="font-semibold text-slate-900">Current calls for papers</h3>
+            <h3 className="font-semibold text-slate-900">
+              Current calls for papers
+            </h3>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {journal.open_calls.map((c) => (
-                <CallCard key={c.slug} journal={journal.slug} call={c} showAction={false} />
+                <CallCard
+                  key={c.slug}
+                  journal={journal.slug}
+                  call={c}
+                  showAction={false}
+                />
               ))}
             </div>
           </section>
@@ -61,14 +119,59 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
           <section>
             <h3 className="font-semibold text-slate-900">Before you submit</h3>
             <ul className="mt-4 grid gap-x-8 gap-y-3 text-slate-700 md:grid-cols-2">
-              {CHECKLIST.map((t) => (
+              {REQUIREMENTS.map((t) => (
                 <li key={t} className="flex gap-2.5">
-                  <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden />
+                  <CheckCircle2
+                    className="mt-0.5 size-5 shrink-0 text-emerald-600"
+                    aria-hidden
+                  />
                   {t}
                 </li>
               ))}
             </ul>
           </section>
+          <div className="grid gap-10 md:grid-cols-2">
+            <section>
+              <h3 className="font-semibold text-slate-900">
+                Manuscript structure
+              </h3>
+              <ol className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+                {STRUCTURE.map(([part, note], i) => (
+                  <li key={part} className="flex gap-3 px-4 py-2.5">
+                    <span className="w-5 shrink-0 text-right text-slate-400 tabular-nums">
+                      {i + 1}.
+                    </span>
+                    <span className="font-medium text-slate-900">{part}</span>
+                    {note && (
+                      <span className="ml-auto text-right text-slate-500">
+                        {note}
+                      </span>
+                    )}
+                  </li>
+                ))}
+              </ol>
+            </section>
+            <section>
+              <h3 className="font-semibold text-slate-900">Formatting</h3>
+              <dl className="mt-4 divide-y divide-slate-100 rounded-xl border border-slate-200 text-sm">
+                {FORMATTING.map(([k, v]) => (
+                  <div
+                    key={k}
+                    className="flex justify-between gap-4 px-4 py-2.5"
+                  >
+                    <dt className="text-slate-500">{k}</dt>
+                    <dd className="text-right font-medium text-slate-900">
+                      {v}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="mt-4 text-sm text-slate-600">
+                For double-blind review, upload the manuscript without author
+                names, and put the author details on a separate title page.
+              </p>
+            </section>
+          </div>
           <section>
             <h3 className="font-semibold text-slate-900">What happens next</h3>
             <ol className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2">
@@ -102,7 +205,10 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
             {journal.contact_email && (
               <>
                 <br />
-                <a href={`mailto:${journal.contact_email}`} className="text-brand-700 hover:underline">
+                <a
+                  href={`mailto:${journal.contact_email}`}
+                  className="text-brand-700 hover:underline"
+                >
                   {journal.contact_email}
                 </a>
               </>

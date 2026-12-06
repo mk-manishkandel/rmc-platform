@@ -218,9 +218,13 @@ export function StartSubmission({
       <aside className="h-fit rounded-xl border border-slate-200 p-5">
         <h2 className="font-semibold text-slate-900">What you will need</h2>
         <ul className="mt-3 list-disc space-y-1.5 pl-5 text-sm text-slate-700">
-          <li>Title, abstract (at least 50 words) and 4–6 keywords</li>
+          <li>A title of at most 12 words</li>
+          <li>An abstract of 150–250 words and 4–6 keywords</li>
           <li>Names, emails and affiliations of all authors</li>
-          <li>The manuscript without author names (for blind review)</li>
+          <li>
+            The manuscript (5,000–7,000 words, APA 7th edition) without author
+            names, for double-blind review
+          </li>
           <li>A title page with author names and affiliations</li>
           <li>A conflict-of-interest statement</li>
         </ul>

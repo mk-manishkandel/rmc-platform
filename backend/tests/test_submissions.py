@@ -11,7 +11,7 @@ from apps.venues.models import ArticleType, Edition
 
 PDF = b"%PDF-1.4\n% test\n" + b"0" * 200
 DOCX = b"PK\x03\x04" + b"0" * 200
-ABSTRACT = " ".join(["word"] * 60)
+ABSTRACT = " ".join(["word"] * 180)
 
 
 @pytest.fixture(autouse=True)
@@ -270,3 +270,20 @@ def test_starting_again_reuses_the_empty_draft(api, journal):
     )
     assert r.status_code == 201 and r.json()["id"] != first
     assert Submission.objects.filter(status="draft").count() == 2
+
+
+@pytest.mark.parametrize(
+    ("field", "value", "fragment"),
+    [
+        ("title", " ".join(["Word"] * 13), "12 words"),
+        ("abstract", " ".join(["word"] * 149), "150–250 words"),
+        ("abstract", " ".join(["word"] * 251), "150–250 words"),
+    ],
+)
+def test_guideline_limits(api, journal, field, value, fragment):
+    pk = create_draft(api)["id"]
+    complete(api, journal, pk)
+    api.patch(f"/api/v1/submissions/{pk}/", {field: value}, content_type="application/json")
+    problems = api.get(f"/api/v1/submissions/{pk}/check/").json()["problems"]
+    assert [p["field"] for p in problems] == [field]
+    assert fragment in problems[0]["message"]
