@@ -96,17 +96,7 @@ function People({ title, people }: { title: string; people: Member[] }) {
                     {position}
                   </span>
                 </td>
-                <td className="px-4 py-3">
-                  <span
-                    className={
-                      role === "Member"
-                        ? "text-slate-600"
-                        : "rounded-full bg-brand-50 px-2.5 py-0.5 text-xs font-medium text-brand-700"
-                    }
-                  >
-                    {role}
-                  </span>
-                </td>
+                <td className="px-4 py-3 text-slate-600">{role}</td>
                 <td className="hidden px-4 py-3 text-slate-600 sm:table-cell">
                   {position}
                 </td>
