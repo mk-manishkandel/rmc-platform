@@ -20,6 +20,10 @@ erDiagram
     VOLUME ||--o{ EDITION : groups
     EDITION ||--o{ SECTION : has
     EDITION ||--o{ SUBMISSION : receives
+    VENUE ||--o{ SUBMISSION : receives_rolling
+    VENUE ||--o{ SECTION : has_permanent
+    SUBMISSION ||--o{ APPEAL : may_have
+    ARTICLE ||--o{ ARTICLE_NOTICE : corrected_by
     VENUE ||--o{ ROLE_ASSIGNMENT : grants
     EDITION ||--o{ ROLE_ASSIGNMENT : grants
     USER ||--o{ ROLE_ASSIGNMENT : holds
