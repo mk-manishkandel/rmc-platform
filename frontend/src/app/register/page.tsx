@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { AuthCard } from "@/components/auth/auth-card";
 import { CountrySelect } from "@/components/country-select";
+import { PhoneInput } from "@/components/phone-input";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Alert, Button, Field } from "@/components/ui";
 import { auth, errorFor, generalErrors, type AuthError } from "@/lib/auth";
@@ -13,6 +14,7 @@ export default function RegisterPage() {
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [country, setCountry] = useState("NP");
+  const [phone, setPhone] = useState("");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -26,7 +28,7 @@ export default function RegisterPage() {
       family_name: f.get("family_name"),
       affiliation: f.get("affiliation"),
       country,
-      phone: f.get("phone"),
+      phone,
       accept_terms: f.get("accept_terms") === "on",
     });
     setBusy(false);
@@ -113,14 +115,13 @@ export default function RegisterPage() {
           hint="At least 10 characters."
           error={errorFor(errors, "password")}
         />
-        <Field
+        <PhoneInput
+          id="phone"
           label="Phone number"
-          name="phone"
-          type="tel"
-          autoComplete="tel"
           required
-          placeholder="98XXXXXXXX"
-          hint="Nepali numbers without +977; others with their country code, e.g. +44 …"
+          value={phone}
+          defaultCountry="NP"
+          onChange={setPhone}
           error={errorFor(errors, "phone")}
         />
         <Field

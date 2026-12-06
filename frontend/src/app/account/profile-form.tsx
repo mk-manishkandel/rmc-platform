@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Alert, Button, Container, Field, PageHeader } from "@/components/ui";
 import { CountrySelect } from "@/components/country-select";
+import { PhoneInput } from "@/components/phone-input";
 import { api, goToLogin } from "@/lib/client";
 import type { Me } from "@/lib/types";
 
@@ -165,16 +166,13 @@ export function ProfileForm() {
               <p className="block text-sm font-medium text-slate-700">Email</p>
               <p className="mt-1 text-sm text-slate-900">{me.email}</p>
             </div>
-            <Field
+            <PhoneInput
+              id="phone"
               label="Phone number"
-              name="phone"
-              type="tel"
-              autoComplete="tel"
               required
-              placeholder="98XXXXXXXX"
-              hint="Nepali numbers without +977; others with their country code, e.g. +44 …"
               value={form.phone}
-              onChange={(e) => set({ phone: e.target.value })}
+              defaultCountry="NP"
+              onChange={(phone) => set({ phone })}
               error={err("phone")}
             />
           </fieldset>
