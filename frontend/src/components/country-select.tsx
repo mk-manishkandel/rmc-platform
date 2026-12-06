@@ -36,14 +36,18 @@ export function CountrySelect({
   const matches = useMemo(() => {
     const q = normalise(query.trim());
     if (!q) return COUNTRIES;
-    return COUNTRIES.filter(
-      ([code, name]) =>
-        code.toLowerCase() === q ||
-        normalise(name)
-          .split(/[\s\-(&.]+/)
-          .some((w) => w.startsWith(q)) ||
-        normalise(name).startsWith(q),
-    );
+    // Best first: name starts with the text, then exact ISO code, then any word.
+    const rank = ([code, name]: [string, string]) => {
+      const n = normalise(name);
+      if (n.startsWith(q)) return 0;
+      if (code.toLowerCase() === q) return 1;
+      if (n.split(/[\s\-(&.]+/).some((w) => w.startsWith(q))) return 2;
+      return -1;
+    };
+    return COUNTRIES.map((c) => [rank(c), c] as const)
+      .filter(([r]) => r >= 0)
+      .sort((a, b) => a[0] - b[0])
+      .map(([, c]) => c);
   }, [query]);
 
   useEffect(() => {
