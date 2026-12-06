@@ -1,6 +1,7 @@
 from django.utils import timezone
 from rest_framework import serializers
 
+from apps.core.countries import COUNTRIES
 from apps.core.models import Keyword
 from apps.venues.models import ArticleType, Edition, Venue
 
@@ -25,6 +26,13 @@ class AuthorSerializer(serializers.ModelSerializer):
             "is_corresponding",
         ]
         read_only_fields = ["id"]
+        extra_kwargs = {"country": {"required": True, "allow_blank": False}}
+
+    def validate_country(self, value: str) -> str:
+        code = value.strip().upper()
+        if code not in COUNTRIES:
+            raise serializers.ValidationError("Choose a country from the list.")
+        return code
 
 
 class FileSerializer(serializers.ModelSerializer):

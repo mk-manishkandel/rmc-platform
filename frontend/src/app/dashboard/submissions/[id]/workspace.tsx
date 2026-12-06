@@ -14,6 +14,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Alert, Button, Container, Field } from "@/components/ui";
+import { CountrySelect } from "@/components/country-select";
 import { StatusBadge, NEXT_STEP } from "@/components/submissions/status";
 import { api, formatBytes, goToLogin } from "@/lib/client";
 import { cn, formatDate } from "@/lib/format";
@@ -500,7 +501,7 @@ const EMPTY_AUTHOR: SubmissionAuthor = {
   family_name: "",
   email: "",
   affiliation: "",
-  country: "Nepal",
+  country: "NP",
   orcid_id: "",
   is_corresponding: false,
 };
@@ -525,7 +526,10 @@ function AuthorsStep({
     `/submissions/${sub.id}/authors/`,
     "PUT",
   );
-  const update = (i: number, patch: Partial<SubmissionAuthor>) =>
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>[]>(
+    [],
+  );
+  const update = (i: number, patch: Partial<SubmissionAuthor>) => {
     setAuthors((list) =>
       list.map((a, j) =>
         j === i
@@ -535,6 +539,15 @@ function AuthorsStep({
             : a,
       ),
     );
+    // Clear the message of a field once the author edits it.
+    setFieldErrors((errs) =>
+      errs.map((e, j) =>
+        j === i
+          ? Object.fromEntries(Object.entries(e).filter(([k]) => !(k in patch)))
+          : e,
+      ),
+    );
+  };
   const move = (i: number, d: number) =>
     setAuthors((list) => {
       const next = [...list];
@@ -543,6 +556,18 @@ function AuthorsStep({
     });
 
   async function submit() {
+    const errs = authors.map((a) => {
+      const e: Record<string, string[]> = {};
+      if (!a.given_name.trim()) e.given_name = ["Enter the given name."];
+      if (!a.family_name.trim()) e.family_name = ["Enter the family name."];
+      if (!/^\S+@\S+\.\S+$/.test(a.email.trim()))
+        e.email = ["Enter a valid email address."];
+      if (!a.affiliation.trim()) e.affiliation = ["Enter the affiliation."];
+      if (!a.country) e.country = ["Choose a country."];
+      return e;
+    });
+    setFieldErrors(errs);
+    if (errs.some((e) => Object.keys(e).length)) return;
     const data = await save(authors.map((a) => ({ ...a, id: undefined })));
     if (data) {
       await reload();
@@ -567,6 +592,7 @@ function AuthorsStep({
               required
               value={a.given_name}
               id={`given-${i}`}
+              error={fieldErrors[i]?.given_name?.[0]}
               onChange={(e) => update(i, { given_name: e.target.value })}
             />
             <Field
@@ -574,6 +600,7 @@ function AuthorsStep({
               required
               value={a.family_name}
               id={`family-${i}`}
+              error={fieldErrors[i]?.family_name?.[0]}
               onChange={(e) => update(i, { family_name: e.target.value })}
             />
             <Field
@@ -582,6 +609,7 @@ function AuthorsStep({
               required
               value={a.email}
               id={`email-${i}`}
+              error={fieldErrors[i]?.email?.[0]}
               onChange={(e) => update(i, { email: e.target.value })}
             />
             <Field
@@ -589,14 +617,17 @@ function AuthorsStep({
               required
               value={a.affiliation}
               id={`aff-${i}`}
+              error={fieldErrors[i]?.affiliation?.[0]}
               hint="Department, institution, city"
               onChange={(e) => update(i, { affiliation: e.target.value })}
             />
-            <Field
+            <CountrySelect
               label="Country"
+              required
               value={a.country}
               id={`country-${i}`}
-              onChange={(e) => update(i, { country: e.target.value })}
+              error={fieldErrors[i]?.country?.[0]}
+              onChange={(country) => update(i, { country })}
             />
             <Field
               label="ORCID iD"

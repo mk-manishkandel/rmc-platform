@@ -9,6 +9,7 @@ from django.contrib.auth import get_user_model
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.countries import COUNTRIES
 from apps.venues.models import Edition, RoleAssignment
 
 from .models import Submission, SubmissionCounter, SubmissionEvent, SubmissionFile
@@ -132,10 +133,12 @@ def check_ready(sub: Submission) -> list[Problem]:
         problems.append(Problem("authors", "Add at least one author."))
     elif not any(a.is_corresponding for a in authors):
         problems.append(Problem("authors", "Mark one author as the corresponding author."))
-    for a in authors:
-        if not a.given_name or not a.email:
-            problems.append(Problem("authors", "Every author needs a name and an email address."))
-            break
+    if any(not (a.given_name and a.email and a.affiliation) for a in authors):
+        problems.append(
+            Problem("authors", "Every author needs a name, an email address and an affiliation.")
+        )
+    if any(a.country not in COUNTRIES for a in authors):
+        problems.append(Problem("authors", "Choose a country for every author."))
 
     have = set(sub.files.filter(round=sub.current_round).values_list("kind", flat=True))
     labels = dict(SubmissionFile.Kind.choices)

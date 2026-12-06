@@ -76,6 +76,8 @@ def complete(api, journal, pk):
         content_type="application/json",
     )
     assert r.status_code == 200, r.content
+    # The author added from the profile has no affiliation or country yet.
+    Submission.objects.get(pk=pk).authors.filter(country="").update(country="NP", affiliation="BIC")
     assert upload(api, pk, "anonymized_manuscript", "paper.docx", DOCX).status_code == 201
     assert upload(api, pk, "title_page", "title.pdf", PDF).status_code == 201
 
@@ -131,6 +133,7 @@ def test_full_flow(api, client, journal, author, editor, django_capture_on_commi
                 "family_name": "Rai",
                 "email": "author@example.com",
                 "affiliation": "BIC",
+                "country": "np",
                 "is_corresponding": True,
             },
             {
@@ -138,12 +141,14 @@ def test_full_flow(api, client, journal, author, editor, django_capture_on_commi
                 "family_name": "KC",
                 "email": "bikash@example.com",
                 "affiliation": "TU",
+                "country": "NP",
                 "is_corresponding": False,
             },
         ],
         content_type="application/json",
     )
     assert r.status_code == 200, r.content
+    assert [a["country"] for a in r.json()] == ["NP", "NP"]
     complete(api, journal, pk)
     assert api.get(f"/api/v1/submissions/{pk}/check/").json() == {"ready": True, "problems": []}
 
@@ -223,3 +228,22 @@ def test_withdraw(api, journal):
         content_type="application/json",
     )
     assert r.status_code == 200 and r.json()["status"] == "withdrawn"
+
+
+def test_author_country_is_required_and_checked(api, journal, author):
+    pk = create_draft(api)["id"]
+    base = {
+        "given_name": "Asha",
+        "family_name": "Rai",
+        "email": "author@example.com",
+        "affiliation": "BIC",
+        "is_corresponding": True,
+    }
+    url = f"/api/v1/submissions/{pk}/authors/"
+    for bad in ({}, {"country": ""}, {"country": "Nepal"}, {"country": "ZZ"}):
+        r = api.put(url, [{**base, **bad}], content_type="application/json")
+        assert r.status_code == 400, bad
+    # The author created with the draft has no country yet, so the draft is not ready.
+    Submission.objects.get(pk=pk).authors.update(country="")
+    problems = api.get(f"/api/v1/submissions/{pk}/check/").json()["problems"]
+    assert any("country" in p["message"] for p in problems)
