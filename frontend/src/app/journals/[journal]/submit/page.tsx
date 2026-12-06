@@ -98,7 +98,7 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
             <br />
             Bharatpur-10, Hakim Chowk, Chitwan
             <br />
-            Tel: 056-598892, 056-598992
+            Tel: 056-597077, 056-598892
             {journal.contact_email && (
               <>
                 <br />

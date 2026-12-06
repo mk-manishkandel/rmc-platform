@@ -12,7 +12,7 @@ export default function ContactPage() {
         <br />
         PO Box 118, Bharatpur-10, Hakim Chowk, Chitwan, Nepal
         <br />
-        Tel: 056-598892, 056-598992, 056-597077
+        Tel: 056-597077, 056-598892
       </p>
       <p>For questions about a submission, please include its reference code in your message.</p>
     </StaticPage>
