@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { NepjolBadge } from "@/components/journal-bits";
 import { Container } from "@/components/ui";
 import { api } from "@/lib/api";
 
@@ -24,15 +23,25 @@ export default async function JournalLayout({
     <>
       <div className="border-b border-slate-200" style={{ backgroundColor: `${journal.brand_color}0d` }}>
         <Container className="py-8">
-          <div className="flex flex-wrap items-center gap-3">
-            <Link href={`/journals/${slug}`} className="font-serif text-2xl font-semibold text-slate-900 sm:text-3xl">
-              {journal.name}
-            </Link>
-            <NepjolBadge url={journal.nepjol_url} />
-          </div>
+          <Link href={`/journals/${slug}`} className="font-serif text-2xl font-semibold text-slate-900 sm:text-3xl">
+            {journal.name}
+          </Link>
           <p className="mt-1 text-sm text-slate-600">
             {journal.issn_online && <>ISSN {journal.issn_online} (online) · </>}
             {journal.publisher}
+            {journal.nepjol_url && (
+              <>
+                {" · "}
+                <a
+                  href={journal.nepjol_url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="underline decoration-slate-300 underline-offset-2 hover:text-brand-700 hover:decoration-current"
+                >
+                  Published on NepJOL
+                </a>
+              </>
+            )}
           </p>
           <nav aria-label="Journal" className="mt-5 flex gap-1 overflow-x-auto">
             {tabs.map((t) => (

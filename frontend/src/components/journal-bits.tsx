@@ -141,17 +141,3 @@ export function ArticleList({
     </ul>
   );
 }
-
-export function NepjolBadge({ url }: { url: string }) {
-  if (!url) return null;
-  return (
-    <a
-      href={url}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-medium text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
-    >
-      Published on NepJOL <ExternalLink className="size-3" aria-hidden />
-    </a>
-  );
-}
