@@ -18,33 +18,34 @@ All logged-in screens live under `/dashboard`. A person with several roles sees 
 
 | Route | Screen | Purpose | Phase |
 |---|---|---|---|
-| `/` | RMC portal home | RMC intro, journal card, open calls for papers, latest articles, upcoming conferences | 2 |
-| `/journal` | Journal home | Aims & scope, current edition, latest articles, ISSN, open calls | 2 |
-| `/journal/about` | About | Aims & scope, policies, publication ethics, open access & license | 2 |
-| `/journal/editorial-board` | Editorial board | Board members by position | 2 |
-| `/journal/author-guidelines` | Author guidelines | Formatting, templates download, article types | 1 |
-| `/journal/reviewer-guidelines` | Reviewer guidelines | | 2 |
-| `/journal/call-for-papers` | Open calls | All editions currently accepting submissions | 1 |
-| `/journal/call-for-papers/<edition>` | Call for papers detail | Theme, guest editors, deadlines (countdown), sections, **Submit** button | 1 |
-| `/journal/archive` | Archive | Volumes → editions, filter by year | 2 |
-| `/journal/vol-<n>/<edition>` | Edition table of contents | Cover, editorial, articles by section | 2 |
-| `/journal/articles/<slug>` | Article page | Title, authors + ORCID, affiliations, abstract, keywords, Received/Revised/Accepted/Published dates, PDF (with version history), citation export (APA/MLA/BibTeX/RIS), license, DOI, funding, references, views/downloads, correction/retraction notices, Google Scholar meta tags | 2 |
-| `/journal/submit` | How to submit | Explains rolling submissions vs. special-edition calls, links to guidelines, **Submit a paper** button | 1 |
-| `/journal/news` and `/journal/news/<slug>` | Announcements | Calls for papers, deadline extensions, new editions | 2 |
-| `/journal/reviewers` | Reviewer acknowledgement | Yearly thank-you list of reviewers (only those who agree to be listed) | 4 |
-| `/journal/alerts` | Email alerts sign-up | New edition / new call for papers alerts (double opt-in, unsubscribe link) | 4 |
-| `/journal/search` | Search | Full-text search over published articles | 2 |
+| `/` | RMC portal home | RMC intro, **cards for all 3 journals**, open calls for papers across journals, latest articles, upcoming conferences | 1 |
+| `/journals` | All journals | Each journal with scope, ISSN, latest edition, "Submit" button | 1 |
+| `/journals/<journal>` | Journal home | Journal's own branding, aims & scope, current edition, latest articles, ISSN, open calls, "Published on NepJOL" badge | 2 |
+| `/journals/<journal>/about` | About | Aims & scope, policies, publication ethics, open access & license | 2 |
+| `/journals/<journal>/editorial-board` | Editorial board | Board members by position | 2 |
+| `/journals/<journal>/author-guidelines` | Author guidelines | Formatting, templates download, article types | 1 |
+| `/journals/<journal>/reviewer-guidelines` | Reviewer guidelines | | 2 |
+| `/journals/<journal>/call-for-papers` | Open calls | All editions currently accepting submissions | 1 |
+| `/journals/<journal>/call-for-papers/<edition>` | Call for papers detail | Theme, guest editors, deadlines (countdown), sections, **Submit** button | 1 |
+| `/journals/<journal>/archive` | Archive | Volumes → editions, filter by year | 2 |
+| `/journals/<journal>/vol-<n>/<edition>` | Edition table of contents | Cover, editorial, articles by section | 2 |
+| `/journals/<journal>/articles/<slug>` | Article page | Title, authors + ORCID, affiliations, abstract, keywords, Received/Revised/Accepted/Published dates, **"Read on NepJOL" / PDF button and DOI linking to NepJOL**, citation export (APA/MLA/BibTeX/RIS), license, funding, references, correction/retraction notices. The page's canonical link points to NepJOL so search engines treat NepJOL as the official copy | 2 |
+| `/journals/<journal>/submit` | How to submit | Explains rolling submissions vs. special-edition calls, links to guidelines, **Submit a paper** button | 1 |
+| `/journals/<journal>/news` and `/journals/<journal>/news/<slug>` | Announcements | Calls for papers, deadline extensions, new editions | 2 |
+| `/journals/<journal>/reviewers` | Reviewer acknowledgement | Yearly thank-you list of reviewers (only those who agree to be listed) | 4 |
+| `/journals/<journal>/alerts` | Email alerts sign-up | New edition / new call for papers alerts (double opt-in, unsubscribe link) | 4 |
+| `/journals/<journal>/search` | Search | Full-text search over published articles | 2 |
 | `/contact` | Contact | RMC contact details, editorial office email, contact form (with spam protection) | 2 |
 | `/faq` | FAQ | Common questions for authors and reviewers | 2 |
 | `/certificates/verify/<code>` | Certificate verification | Confirms a certificate is genuine | 4 |
 | `/review/respond/<token>` | Reviewer invitation response | One-click accept/decline from email (login required to then review) | 1 |
 | `/conferences/...` | Conference sites | Program, registration, proceedings | 5 |
-| `/feed.xml`, `/sitemap.xml`, `/robots.txt`, `/api/oai` | Machine-readable | RSS feed, sitemap, search-engine rules, OAI-PMH for indexers | 2 / 3 |
+| `/feed.xml`, `/sitemap.xml`, `/robots.txt` | Machine-readable | RSS feed per journal, sitemap, search-engine rules (indexers harvest NepJOL's OAI-PMH, so we don't run our own) | 2 |
 | 404 / 403 / 500 / maintenance | Error pages | Friendly messages with links back | 1 |
 
 ## 1a. Policy & legal pages (public)
 
-Every page below is **editable by admins** from `/dashboard/admin/pages` (no code change needed). Each page shows its version and a "Last updated" date, and old versions are kept. Platform-wide pages live at the root; journal policies live under `/journal/policies/` so a future conference can have its own.
+Every page below is **editable by admins** from `/dashboard/admin/pages` (no code change needed). Each page shows its version and a "Last updated" date, and old versions are kept. Platform-wide pages live at the root; **each journal has its own policies** under `/journals/<journal>/policies/` (they can share text), and a future conference can have its own.
 
 **Platform-wide (RMC)**
 
@@ -59,19 +60,19 @@ Every page below is **editable by admins** from `/dashboard/admin/pages` (no cod
 
 | Route | Page | What it covers | Phase |
 |---|---|---|---|
-| `/journal/policies/peer-review` | Peer Review Policy | Review model per edition (double-/single-blind/open), number of reviewers, timelines, editor decision process, guest editor handling | 1 |
-| `/journal/policies/publication-ethics` | Publication Ethics & Malpractice Statement | Duties of authors, reviewers and editors (COPE-based), research misconduct handling | 1 |
-| `/journal/policies/open-access` | Open Access Policy | Free to read, no reader or author fees (APC: none) | 2 |
-| `/journal/policies/copyright-licensing` | Copyright & Licensing | Authors keep copyright, CC BY 4.0 license, reuse rights | 1 |
-| `/journal/policies/plagiarism` | Plagiarism & Similarity Policy | Similarity check on every submission, thresholds, actions taken | 1 |
-| `/journal/policies/ai-use` | Use of AI Tools | Disclosure rules for authors, AI not allowed as an author, reviewers must not upload manuscripts to AI tools | 1 |
-| `/journal/policies/conflicts-of-interest` | Conflict of Interest Policy | Declarations required from authors, reviewers and editors; editors' own submissions | 1 |
-| `/journal/policies/data-sharing` | Data Availability Policy | Data availability statements, repositories | 2 |
-| `/journal/policies/corrections-retractions` | Corrections, Retractions & Withdrawals | Errata, expressions of concern, retraction process | 2 |
-| `/journal/policies/complaints-appeals` | Complaints & Appeals | How authors appeal a decision, how complaints are handled, timelines | 2 |
-| `/journal/policies/archiving` | Archiving & Digital Preservation | Backup and preservation of published content (later: LOCKSS/PKP PN, Internet Archive) | 3 |
-| `/journal/policies/indexing` | Indexing & Abstracting | Where the journal is indexed (Google Scholar, DOAJ, NepJOL, …) | 3 |
-| `/journal/policies/fees` | Article Processing Charges | Statement that there are no submission or publication fees | 2 |
+| `/journals/<journal>/policies/peer-review` | Peer Review Policy | Review model per edition (double-/single-blind/open), number of reviewers, timelines, editor decision process, guest editor handling | 1 |
+| `/journals/<journal>/policies/publication-ethics` | Publication Ethics & Malpractice Statement | Duties of authors, reviewers and editors (COPE-based), research misconduct handling | 1 |
+| `/journals/<journal>/policies/open-access` | Open Access Policy | Free to read, no reader or author fees (APC: none) | 2 |
+| `/journals/<journal>/policies/copyright-licensing` | Copyright & Licensing | Authors keep copyright, CC BY 4.0 license, reuse rights | 1 |
+| `/journals/<journal>/policies/plagiarism` | Plagiarism & Similarity Policy | Similarity check on every submission, thresholds, actions taken | 1 |
+| `/journals/<journal>/policies/ai-use` | Use of AI Tools | Disclosure rules for authors, AI not allowed as an author, reviewers must not upload manuscripts to AI tools | 1 |
+| `/journals/<journal>/policies/conflicts-of-interest` | Conflict of Interest Policy | Declarations required from authors, reviewers and editors; editors' own submissions | 1 |
+| `/journals/<journal>/policies/data-sharing` | Data Availability Policy | Data availability statements, repositories | 2 |
+| `/journals/<journal>/policies/corrections-retractions` | Corrections, Retractions & Withdrawals | Errata, expressions of concern, retraction process | 2 |
+| `/journals/<journal>/policies/complaints-appeals` | Complaints & Appeals | How authors appeal a decision, how complaints are handled, timelines | 2 |
+| `/journals/<journal>/policies/archiving` | Archiving & Digital Preservation | Backup and preservation of published content (later: LOCKSS/PKP PN, Internet Archive) | 3 |
+| `/journals/<journal>/policies/indexing` | Indexing & Abstracting | Where the journal is indexed (Google Scholar, DOAJ, NepJOL, …) | 3 |
+| `/journals/<journal>/policies/fees` | Article Processing Charges | Statement that there are no submission or publication fees | 2 |
 
 **Where people agree to policies**
 
@@ -147,14 +148,16 @@ Each editor sees only the editions and sections their role covers.
 | `/dashboard/editorial/notices` | Corrections & retractions | Publish a correction, expression of concern or retraction linked to an article | 2 |
 | `/dashboard/editorial/announcements` | Announcements | Create/schedule news items | 2 |
 | `/dashboard/editorial/reviewers` | Reviewer pool | All reviewers, expertise, active load, average turnaround, quality rating, add/invite new reviewer | 1 |
-| `/dashboard/editorial/editions/<id>/toc` | Edition table of contents builder | Order articles, assign pages/article numbers, editorial note, publish edition | 2 |
+| `/dashboard/editorial/editions/<id>/toc` | Edition table of contents builder | Order articles, assign pages/article numbers, editorial note, finalise edition | 2 |
+| `/dashboard/editorial/editions/<id>/nepjol` | **Send to NepJOL** | Checklist (all proofs approved, metadata complete), **download the NepJOL upload package**, mark as uploaded; shows which articles NepJOL has published and their DOIs | 2 |
 
 ## 6. Admin (RMC)
 
 | Route | Screen | Purpose | Phase |
 |---|---|---|---|
 | `/dashboard/admin` | Admin home | Platform overview, quick links | 1 |
-| `/dashboard/admin/journal` | Journal settings | Name, ISSN, logo, aims & scope, policies, license, contact, author/reviewer guidelines | 1 |
+| `/dashboard/admin/journals` | Journals | List of journals; add a journal | 1 |
+| `/dashboard/admin/journals/<journal>` | Journal settings | Name, short name, ISSN, logo, brand colour, aims & scope, policies, license, contact, author/reviewer guidelines, **NepJOL path and feed URL** | 1 |
 | `/dashboard/admin/volumes` | Volumes | Create the yearly volume | 1 |
 | `/dashboard/admin/editions` | Editions list | All editions with status and submission counts | 1 |
 | `/dashboard/admin/editions/new` | **Create edition** | Start blank or **copy a previous edition**; kind, title, theme, review mode, dates, sections, guest editors | 1 |
@@ -171,10 +174,11 @@ Each editor sees only the editions and sections their role covers.
 | `/dashboard/admin/email-log` | Email log | Delivery status, resend failed | 4 |
 | `/dashboard/admin/reports` | Reports | Submissions per edition, acceptance rate, time to first decision, review turnaround, reviewer performance, author countries; CSV/PDF export | 4 |
 | `/dashboard/admin/certificates` | Certificates | Templates, bulk issue for an edition | 4 |
-| `/dashboard/admin/integrations` | Integrations | ORCID, Crossref DOI (deposit log, retry), similarity check, SMTP status | 3 |
+| `/dashboard/admin/integrations` | Integrations | ORCID, similarity check, SMTP status | 3 |
+| `/dashboard/admin/nepjol` | **NepJOL sync** | Per journal: last harvest, articles imported/matched, unmatched records to link by hand, "Sync now" | 1 |
 | `/dashboard/admin/audit-log` | Audit log | Search all changes by user, object, date | 1 |
 | `/dashboard/admin/system` | System | Maintenance mode, site-wide banner, upload limits, health of database/worker/virus scanner/email | 1 |
-| `/dashboard/admin/import` | Import past issues | CSV + PDFs → volumes, editions, articles (with preview and error report) | 2 |
+| `/dashboard/admin/import` | Import past issues | **From NepJOL** (automatic, via the feed) or **from CSV + PDFs** for issues not on NepJOL (e.g. BIC JoM Vol. 1); preview and error report | 1 |
 | `/admin/` | Django back office | Superuser-only raw data access | 1 |
 
 ## 6a. Observer (read-only)
@@ -238,5 +242,5 @@ These are built once in `frontend/components` and reused everywhere:
 | `revision.due_soon` | Author | Before the revision deadline |
 | `revision.received` | Editor | Revision submitted |
 | `production.proof_ready` | Author | Proof sent |
-| `article.published` | Authors | Published |
+| `article.published` | Authors | Found on NepJOL with its DOI |
 | `edition.cfp_closing` | Authors with drafts | 7 days and 1 day before the CFP closes |

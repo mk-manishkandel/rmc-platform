@@ -7,8 +7,12 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 | Decision | Value |
 |---|---|
 | Owner | BIC Research Management Cell (RMC) |
-| What it hosts | **One journal** now; **conferences** later (phase 5) |
-| Journal structure | Journal → yearly **Volume** → any number of **Editions** (regular / special) |
+| What it hosts | **Three existing journals** (BIC Journal of Management + 2 more, to be confirmed); **conferences** later (phase 5) |
+| Publishing model | **NepJOL stays the publisher of record** (option A). The RMC platform runs calls for papers, submission, peer review, decisions and production. Final articles are uploaded to NepJOL, which hosts the official PDF and issues the DOI (`10.3126/...`) free of charge |
+| Journal website | Each journal gets its own pages on `rmc.bic.edu.np` showing all issues and articles. "Read PDF" and DOI links go to NepJOL |
+| Past issues | Imported automatically from NepJOL's public metadata feed (OAI-PMH) and kept in sync; issues not on NepJOL are imported from PDF/CSV |
+| Not needed | Own Crossref membership, own DOI deposits, own OAI-PMH server (NepJOL provides these) |
+| Journal structure | Each journal → yearly **Volume** → any number of **Editions** (regular / special). Journals can also accept rolling submissions |
 | Review mode | Chosen **per edition**: double-blind, single-blind or open |
 | Payments | None for the journal. Conference registration fees later |
 | Build vs. adopt | Custom build (not OJS) |
@@ -46,8 +50,17 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 | Path | Purpose |
 |---|---|
 | `/` | RMC portal home |
-| `/journal/...` | Journal public site |
+| `/journals` | List of all RMC journals |
+| `/journals/<journal>/...` | Each journal's public site (e.g. `/journals/bic-jom/`) |
 | `/conferences/<slug>/...` | Conference sites (later) |
 | `/dashboard/...` | Logged-in workspace (author, reviewer, editor, admin) |
 | `/api/...` | REST API |
 | `/admin/` | Django super-admin back office |
+
+## Known journals
+
+| Journal | Short name | ISSN | Published on | Since | Current submission method |
+|---|---|---|---|---|---|
+| BIC Journal of Management | BIC JoM (`bic-jom`) | 2976-1174 | NepJOL `nepjol.info/index.php/bicjom` | Vol. 1 (college site), Vols. 2–3 (2025–2026) on NepJOL, ~30 articles | Email to the research department |
+| *Journal 2* | *to confirm* | | | | |
+| *Journal 3* | *to confirm* | | | | |

@@ -39,14 +39,15 @@ Everything the platform needs beyond its screens and data: security, file handli
 | Requirement | Why | Phase |
 |---|---|---|
 | Server-rendered public pages | Google and Google Scholar can read every article page | 2 |
-| **Google Scholar meta tags** (`citation_title`, `citation_author`, `citation_pdf_url`, …) | Articles appear in Google Scholar | 2 |
+| **Google Scholar**: NepJOL's pages are the indexed copy. Our article pages use a `canonical` link to NepJOL and **no** `citation_pdf_url`, so Scholar does not list duplicates | Avoid duplicate records | 2 |
 | `sitemap.xml` + `robots.txt` | Search engines find all articles; dashboards and API are excluded | 2 |
 | Open Graph / Twitter cards | Good previews when articles are shared on social media | 2 |
 | Schema.org `ScholarlyArticle` JSON-LD | Rich results in search | 2 |
 | RSS/Atom feeds | New articles and announcements | 2 |
 | Citation export | APA, MLA, Chicago, BibTeX, RIS | 2 |
-| **OAI-PMH endpoint** | Required for DOAJ, BASE, NepJOL and other indexers to harvest metadata | 3 |
-| Crossref DOI deposit (+ references, funding, ORCID) | DOIs; "cited by" counts | 3 |
+| **NepJOL harvest** (OAI-PMH client) | Import back issues and pick up DOIs of newly published articles | 1 |
+| NepJOL upload package | Final PDFs + complete metadata for the managing editor to upload | 2 |
+| Own OAI-PMH server / Crossref deposits | **Not needed**: NepJOL provides both. Only if a journal later leaves NepJOL | — |
 | ORCID login + push works/reviews to ORCID | Researcher identity; reviewer credit | 3 |
 | JATS XML export | Required by some indexers and archives | 3 |
 | Stable URLs | Article URLs never change; old URLs redirect if a slug is edited | 2 |
@@ -109,7 +110,8 @@ Containers on `rmc-journal.30`, with expected memory:
 
 | Item | Phase |
 |---|---|
-| **Import past issues**: if the journal already has published issues (PDFs or another system), an admin import tool takes a CSV of metadata + PDFs and creates volumes, editions and articles | 2 |
+| **Import past issues** of all 3 journals: automatically from NepJOL's feed; from CSV + PDFs for anything not on NepJOL (e.g. BIC JoM Vol. 1) | 1 |
+| **Switch-over**: the college website's journal pages (e.g. `bostoncollege.edu.np/bic-jom/`) link to `rmc.bic.edu.np/journals/...`; the "submit by email" instruction is replaced by the platform link; papers already received by email are entered by the managing editor | 2 |
 | Seed data: journal settings, article types, default review form, email templates, policy page drafts | 1 |
 | Pilot: run one edition with a small group of editors and reviewers on staging before public launch | 1 |
 

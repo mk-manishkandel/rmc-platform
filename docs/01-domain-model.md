@@ -96,7 +96,11 @@ All models get `id` (BigAutoField), `created_at` and `updated_at` unless noted. 
 | slug | slug, unique | URL segment (`journal`, `icxx`) |
 | description, aims_and_scope | rich text | |
 | issn_print, issn_online | char, optional | Journal only |
-| doi_prefix | char, optional | When Crossref membership exists |
+| publishing_host | enum: `nepjol`, `self` | `nepjol` for the current journals: final articles are published on NepJOL |
+| nepjol_path | char, optional | Journal path on NepJOL, e.g. `bicjom` (→ `nepjol.info/index.php/bicjom`) |
+| oai_endpoint | URL, optional | Metadata feed to harvest, e.g. `https://www.nepjol.info/index.php/bicjom/oai` |
+| doi_prefix | char, optional | `10.3126` for NepJOL journals (NepJOL's prefix); own prefix only if `self` |
+| brand_color | char | Each journal has its own colour on its pages |
 | publisher | char | Default "BIC Research Management Cell" |
 | logo, favicon | image, optional | |
 | default_license | enum | Default CC BY 4.0 |
@@ -201,11 +205,11 @@ Unique: (`user`, `venue`, `edition`, `section`, `role`).
 | edition | FK → Edition, optional | Set when submitted to a call (special edition). **Empty for rolling submissions** to the journal: the editor assigns the edition when scheduling the article for publication |
 | section | FK → Section, optional | |
 | article_type | FK → ArticleType | |
-| reference_code | char, unique | e.g. `RMC-J-2027-0042` (venue short name, year, sequence) |
+| reference_code | char, unique | e.g. `BICJOM-2027-0042` (journal short name, year, sequence) |
 | previous_submission | FK → self, optional | Links a new submission to an earlier rejected one ("resubmission") |
 | suggested_reviewers | JSON, optional | Author's suggestions: name, email, affiliation, reason |
 | opposed_reviewers | JSON, optional | People the author asks to exclude, with reason (editor-only) |
-| references | text | Reference list, used later for Crossref metadata |
+| references | text | Reference list (sent to NepJOL with the final files) |
 | title | char(500) | |
 | abstract | text | |
 | keywords | M2M → Keyword | |
@@ -231,7 +235,7 @@ Rules:
 - Duplicate check on submit: same file hash or very similar title from the same author → warning to the editor.
 - After acceptance, an author's withdrawal request needs editor approval.
 
-**Funding**: structured funding data (needed for Crossref). Fields: `submission`, `funder_name`, `funder_id` (Crossref Funder Registry, optional), `award_number`.
+**Funding**: structured funding data (sent to NepJOL with the final metadata). Fields: `submission`, `funder_name`, `funder_id` (Crossref Funder Registry, optional), `award_number`.
 
 **AuthorshipChangeRequest**: adding, removing or reordering authors after submission requires a reason and editor approval. Fields: `submission`, `requested_by`, `proposed_authors` (JSON), `reason`, `status` (`pending`, `approved`, `rejected`), `decided_by`. All co-authors are emailed about the change.
 
@@ -451,7 +455,61 @@ Retracted articles stay online with a clear "RETRACTED" watermark and banner. Th
 
 **AlertSubscription** *(phase 4)*: readers opt in to "new edition published" and "new call for papers" emails. Requires a double opt-in, and every email has an unsubscribe link.
 
-**DOIDeposit** *(phase 3)*: log of each Crossref deposit. Fields: `article` or `edition`, `batch_id`, `xml`, `status` (`pending`, `success`, `failed`), `response`, `submitted_at`.
+**DOIDeposit** *(only if a journal ever moves to `publishing_host = self`)*: log of each Crossref deposit. Not built for now: NepJOL registers DOIs.
+
+### 2.8a NepJOL integration (publishing host)
+
+How an accepted paper gets published:
+
+```mermaid
+flowchart LR
+    A[Accepted on RMC platform] --> B[Copyedit + layout + author proof]
+    B --> C[Edition finalised on RMC platform]
+    C --> D[NepJOL upload package generated]
+    D --> E[Managing editor uploads to NepJOL]
+    E --> F[NepJOL publishes + issues DOI]
+    F --> G[RMC platform harvests NepJOL feed]
+    G --> H[Article matched: DOI + NepJOL link saved, status = published]
+```
+
+**NepjolPackage**: the export for one edition.
+
+| Field | Type | Notes |
+|---|---|---|
+| edition | FK → Edition | |
+| generated_by | FK → User | |
+| zip_file | file | Final PDFs named in order + `metadata.csv`/`metadata.xlsx` (title, abstract, keywords, authors with affiliations/emails/ORCID, pages, references, funding, license) + cover image + table of contents |
+| status | enum: `generated`, `uploaded_to_nepjol`, `published_on_nepjol` | Updated by the managing editor, then automatically by the sync |
+| uploaded_at, published_at | datetime, optional | |
+
+**HarvestRun**: each sync with NepJOL's OAI-PMH feed.
+
+| Field | Type | Notes |
+|---|---|---|
+| venue | FK → Venue | |
+| started_at, finished_at | datetime | |
+| records_seen, created, updated, matched | int | |
+| status | enum: `success`, `partial`, `failed` | |
+| log | text | |
+
+Sync rules:
+- Runs nightly (Celery Beat) and on demand from the admin screen.
+- A harvested record is **matched** to a platform submission by DOI, then by title + first author. A match fills in the DOI and NepJOL URL and marks the submission `published`.
+- Records with no match (all back issues) create **imported articles** (`Article.source = nepjol_import`) with no submission behind them.
+- The sync only reads public metadata. It never logs in to NepJOL or changes anything there.
+
+Fields added to **Article** for NepJOL:
+
+| Field | Type | Notes |
+|---|---|---|
+| source | enum: `platform`, `nepjol_import`, `manual_import` | Where the record came from |
+| submission | 1:1 → Submission, **optional** | Empty for imported back-issue articles |
+| nepjol_url | URL | Article page on NepJOL (official copy) |
+| nepjol_pdf_url | URL, optional | Direct PDF link on NepJOL |
+| oai_identifier | char, unique, optional | e.g. `oai:ojs.nepjol.info:article/100439` |
+| doi | char | From NepJOL (`10.3126/bicjom.v2i1.84323`) |
+
+`galley_pdf` becomes optional: the platform keeps the final PDF internally (for the archive and the NepJOL package), but public "Read PDF" buttons point to NepJOL.
 
 ### 2.9 `notifications`
 
@@ -496,7 +554,7 @@ The kind sets who can see it. Fields: `submission`, `kind`, `participants` (M2M)
 
 | Field | Type | Notes |
 |---|---|---|
-| venue | FK → Venue, optional | Empty = platform-wide (`/privacy`); set = journal policy (`/journal/policies/...`) |
+| venue | FK → Venue, optional | Empty = platform-wide (`/privacy`); set = journal policy (`/journals/<journal>/policies/...`) |
 | slug | slug | Unique per venue |
 | title | char | |
 | kind | enum: `content`, `policy`, `legal` | `legal` = Terms / Privacy / Cookies (consent tracked) |
@@ -596,7 +654,8 @@ stateDiagram-v2
     accepted --> copyediting
     copyediting --> proofing : layout done, proof sent
     proofing --> ready : author approves proof
-    ready --> published : included in published edition
+    ready --> sent_to_nepjol : NepJOL package uploaded
+    sent_to_nepjol --> published : found in NepJOL feed (DOI saved)
     draft --> withdrawn
     submitted --> withdrawn
     under_review --> withdrawn
@@ -640,10 +699,11 @@ Conflict-of-interest guards:
 
 ## 5. Reference codes and numbering
 
-- Submission: `{VENUE_SHORT}-{YEAR}-{SEQ:04}` → `RMC-J-2027-0042`. The sequence restarts each year.
+- Submission: `{VENUE_SHORT}-{YEAR}-{SEQ:04}` → `BICJOM-2027-0042`. The sequence restarts each year per journal.
 - Certificate: random 10-character code, e.g. `C7K2-9XQ4-M8`.
-- Edition URL: `/journal/vol-5/special-ai-in-education`.
-- Article URL: `/journal/articles/<slug>`, which stays stable forever because DOIs will point to it.
+- Edition URL: `/journals/<journal>/vol-5/special-ai-in-education`.
+- Submission codes use each journal's short name: `BICJOM-2027-0042`.
+- Article URL on our site: `/journals/<journal>/articles/<slug>`, kept stable. The **DOI resolves to NepJOL**, which is the official copy.
 
 ## 6. "Copy last year's special edition"
 
