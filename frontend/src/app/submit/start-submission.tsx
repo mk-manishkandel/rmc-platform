@@ -80,7 +80,12 @@ export function StartSubmission({
       setLoggedIn(r.ok);
       if (!r.ok) return;
       const s = await api<SubmissionSummary[]>("GET", "/submissions/");
-      if (s.ok) setDrafts(s.data.filter((d) => d.status === "draft"));
+      if (s.ok)
+        setDrafts(
+          s.data
+            .filter((d) => d.status === "draft")
+            .sort((a, b) => b.updated_at.localeCompare(a.updated_at)),
+        );
     });
   }, []);
 
@@ -122,7 +127,7 @@ export function StartSubmission({
               Your work is saved. Pick up a draft instead of starting again.
             </p>
             <ul className="mt-4 space-y-2">
-              {drafts.map((d) => (
+              {drafts.slice(0, 3).map((d) => (
                 <li key={d.id}>
                   <Link
                     href={`/dashboard/submissions/${d.id}`}
@@ -151,6 +156,14 @@ export function StartSubmission({
                 </li>
               ))}
             </ul>
+            {drafts.length > 3 && (
+              <Link
+                href="/dashboard"
+                className="mt-3 inline-block text-sm font-medium text-brand-700 hover:underline"
+              >
+                See all {drafts.length} drafts in your dashboard
+              </Link>
+            )}
           </section>
         )}
         <fieldset>
