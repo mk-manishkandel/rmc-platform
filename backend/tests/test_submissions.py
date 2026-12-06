@@ -247,3 +247,26 @@ def test_author_country_is_required_and_checked(api, journal, author):
     Submission.objects.get(pk=pk).authors.update(country="")
     problems = api.get(f"/api/v1/submissions/{pk}/check/").json()["problems"]
     assert any("country" in p["message"] for p in problems)
+
+
+def test_starting_again_reuses_the_empty_draft(api, journal):
+    first = create_draft(api)["id"]
+    r = api.post(
+        "/api/v1/submissions/",
+        {"journal_slug": "bic-jom", "call_slug": None},
+        content_type="application/json",
+    )
+    assert r.status_code == 200 and r.json()["id"] == first
+    # Once the draft has content, starting again makes a new one.
+    api.patch(
+        f"/api/v1/submissions/{first}/",
+        {"title": "A paper about something"},
+        content_type="application/json",
+    )
+    r = api.post(
+        "/api/v1/submissions/",
+        {"journal_slug": "bic-jom", "call_slug": None},
+        content_type="application/json",
+    )
+    assert r.status_code == 201 and r.json()["id"] != first
+    assert Submission.objects.filter(status="draft").count() == 2

@@ -51,6 +51,33 @@ class SubmissionListView(MySubmissionsMixin, generics.ListCreateAPIView):
     def get_serializer_class(self):
         return SubmissionSerializer if self.request.method == "POST" else SubmissionListSerializer
 
+    def create(self, request, *args, **kwargs):
+        """Start a draft, or hand back an untouched one for the same call.
+
+        Authors often click "Start submission", leave, and start again; reusing the
+        empty draft stops abandoned copies from piling up.
+        """
+        ser = self.get_serializer(data=request.data)
+        ser.is_valid(raise_exception=True)
+        edition = ser.validated_data.get("edition")
+        empty = (
+            self.get_queryset()
+            .filter(
+                status=Submission.Status.DRAFT,
+                venue=ser.validated_data["venue"],
+                edition=edition,
+                title="",
+                abstract="",
+                files__isnull=True,
+            )
+            .order_by("-updated_at")
+            .first()
+        )
+        if empty:
+            return Response(SubmissionSerializer(empty).data, status=status.HTTP_200_OK)
+        ser.save()
+        return Response(ser.data, status=status.HTTP_201_CREATED)
+
 
 class SubmissionDetailView(MySubmissionsMixin, generics.RetrieveUpdateDestroyAPIView):
     serializer_class = SubmissionSerializer

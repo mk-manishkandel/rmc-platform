@@ -39,7 +39,14 @@ export default function DashboardPage() {
     return <Container className="py-16 text-slate-500">Loading…</Container>;
   }
 
-  const needsAction = (subs ?? []).filter((s) => NEXT_STEP[s.status]);
+  // Drafts are listed in the table; only the latest one gets a reminder here.
+  const latestDraft = (subs ?? [])
+    .filter((s) => s.status === "draft")
+    .sort((a, b) => b.updated_at.localeCompare(a.updated_at))[0];
+  const needsAction = [
+    ...(subs ?? []).filter((s) => s.status !== "draft" && NEXT_STEP[s.status]),
+    ...(latestDraft ? [latestDraft] : []),
+  ];
 
   return (
     <Container className="py-10">
@@ -78,11 +85,19 @@ export default function DashboardPage() {
             >
               <span>
                 <span className="font-medium text-slate-900">
-                  {s.reference_code ?? "Draft"}: {s.title || "Untitled submission"}
+                  {s.reference_code ?? "Continue your draft"}:{" "}
+                  {s.title || "Untitled draft"}
                 </span>
-                <span className="block text-slate-700">{NEXT_STEP[s.status]}</span>
+                <span className="block text-slate-700">
+                  {s.status === "draft"
+                    ? `Last saved ${formatDate(s.updated_at)}. Pick up where you left off.`
+                    : NEXT_STEP[s.status]}
+                </span>
               </span>
-              <ArrowRight className="size-4 shrink-0 text-slate-500" aria-hidden />
+              <ArrowRight
+                className="size-4 shrink-0 text-slate-500"
+                aria-hidden
+              />
             </Link>
           ))}
         </div>
@@ -98,9 +113,12 @@ export default function DashboardPage() {
         {subs && subs.length === 0 && (
           <div className="mt-4 rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center">
             <Inbox className="mx-auto size-8 text-slate-400" aria-hidden />
-            <p className="mt-3 font-medium text-slate-900">No submissions yet</p>
+            <p className="mt-3 font-medium text-slate-900">
+              No submissions yet
+            </p>
             <p className="mt-1 text-sm text-slate-600">
-              Submit your paper online and follow it through review to publication.
+              Submit your paper online and follow it through review to
+              publication.
             </p>
             <ButtonLink href="/submit" className="mt-5">
               Start a submission
@@ -113,9 +131,13 @@ export default function DashboardPage() {
               <thead className="bg-slate-50 text-slate-600">
                 <tr>
                   <th className="px-4 py-3 font-medium">Submission</th>
-                  <th className="hidden px-4 py-3 font-medium md:table-cell">Journal / call</th>
+                  <th className="hidden px-4 py-3 font-medium md:table-cell">
+                    Journal / call
+                  </th>
                   <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="hidden px-4 py-3 font-medium sm:table-cell">Submitted</th>
+                  <th className="hidden px-4 py-3 font-medium sm:table-cell">
+                    Submitted
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
@@ -126,10 +148,11 @@ export default function DashboardPage() {
                         href={`/dashboard/submissions/${s.id}`}
                         className="font-medium text-slate-900 hover:text-brand-700"
                       >
-                        {s.title || "Untitled submission"}
+                        {s.title || "Untitled draft"}
                       </Link>
                       <span className="block text-xs text-slate-500">
-                        {s.reference_code ?? `Draft · last saved ${formatDate(s.updated_at)}`}
+                        {s.reference_code ??
+                          `Draft · last saved ${formatDate(s.updated_at)}`}
                       </span>
                     </td>
                     <td className="hidden px-4 py-3 text-slate-600 md:table-cell">
