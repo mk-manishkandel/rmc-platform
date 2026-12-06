@@ -18,7 +18,7 @@ All logged-in screens live under `/dashboard`. A person with several roles sees 
 
 | Route | Screen | Purpose | Phase |
 |---|---|---|---|
-| `/` | RMC portal home | RMC intro, **cards for all 3 journals**, open calls for papers across journals, latest articles, upcoming conferences | 1 |
+| `/` | RMC portal home | RMC intro, journal card(s) (BIC JoM now; more later), open calls for papers, latest articles, upcoming conferences | 1 |
 | `/journals` | All journals | Each journal with scope, ISSN, latest edition, "Submit" button | 1 |
 | `/journals/<journal>` | Journal home | Journal's own branding, aims & scope, current edition, latest articles, ISSN, open calls, "Published on NepJOL" badge | 2 |
 | `/journals/<journal>/about` | About | Aims & scope, policies, publication ethics, open access & license | 2 |

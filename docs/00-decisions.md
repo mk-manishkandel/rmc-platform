@@ -7,7 +7,7 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 | Decision | Value |
 |---|---|
 | Owner | BIC Research Management Cell (RMC) |
-| What it hosts | **Three existing journals** (BIC Journal of Management + 2 more, to be confirmed); **conferences** later (phase 5) |
+| What it hosts | **One journal: BIC Journal of Management (BIC JoM)**, already live with 3 volumes. Built to add **more journals** and **conferences** (phase 5) later without changes |
 | Publishing model | **NepJOL stays the publisher of record** (option A). The RMC platform runs calls for papers, submission, peer review, decisions and production. Final articles are uploaded to NepJOL, which hosts the official PDF and issues the DOI (`10.3126/...`) free of charge |
 | Journal website | Each journal gets its own pages on `rmc.bic.edu.np` showing all issues and articles. "Read PDF" and DOI links go to NepJOL |
 | Past issues | Imported automatically from NepJOL's public metadata feed (OAI-PMH) and kept in sync; issues not on NepJOL are imported from PDF/CSV |
@@ -57,13 +57,11 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 | `/api/...` | REST API |
 | `/admin/` | Django super-admin back office |
 
-## Known journals
+## Journals
 
 | Journal | Short name | ISSN | Published on | Since | Current submission method |
 |---|---|---|---|---|---|
 | BIC Journal of Management | BIC JoM (`bic-jom`) | 2976-1174 | **Vol. 1 (2024):** 7 article PDFs on the college website (`bostoncollege.edu.np/wp-content/uploads/2024/09/…`), no DOIs. **Vols. 2–3 (2025–2026):** NepJOL `nepjol.info/index.php/bicjom`, DOIs `10.3126/bicjom…` | 2024 | Email to the research department |
-| *Journal 2* | *to confirm* | | | | |
-| *Journal 3* | *to confirm* | | | | |
 
 ### BIC JoM import plan
 

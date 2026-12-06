@@ -110,7 +110,7 @@ Containers on `rmc-journal.30`, with expected memory:
 
 | Item | Phase |
 |---|---|
-| **Import past issues** of all 3 journals: automatically from NepJOL's feed; from CSV + PDFs for anything not on NepJOL (e.g. BIC JoM Vol. 1) | 1 |
+| **Import past issues** of BIC JoM (Vols. 1–3): automatically from NepJOL's feed; from CSV + PDFs for anything not on NepJOL (e.g. BIC JoM Vol. 1) | 1 |
 | **Switch-over**: the college website's journal pages (e.g. `bostoncollege.edu.np/bic-jom/`) link to `rmc.bic.edu.np/journals/...`; the "submit by email" instruction is replaced by the platform link; papers already received by email are entered by the managing editor | 2 |
 | Seed data: journal settings, article types, default review form, email templates, policy page drafts | 1 |
 | Pilot: run one edition with a small group of editors and reviewers on staging before public launch | 1 |
