@@ -43,10 +43,10 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
           </Alert>
         </div>
 
-        <div className="mt-10 grid gap-10 md:grid-cols-2">
+        <div className="mt-10 space-y-10">
           <section>
             <h3 className="font-semibold text-slate-900">Before you submit</h3>
-            <ul className="mt-4 space-y-3 text-slate-700">
+            <ul className="mt-4 grid gap-x-8 gap-y-3 text-slate-700 md:grid-cols-2">
               {CHECKLIST.map((t) => (
                 <li key={t} className="flex gap-2.5">
                   <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden />
@@ -57,7 +57,7 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
           </section>
           <section>
             <h3 className="font-semibold text-slate-900">What happens next</h3>
-            <ol className="mt-4 space-y-4">
+            <ol className="mt-4 grid gap-x-8 gap-y-5 md:grid-cols-2">
               {STEPS.map(([title, text], i) => (
                 <li key={title} className="flex gap-3">
                   <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-semibold text-slate-700">

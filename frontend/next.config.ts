@@ -6,14 +6,16 @@ const API_INTERNAL_URL = process.env.API_INTERNAL_URL ?? "http://localhost:8000"
 const nextConfig: NextConfig = {
   output: "standalone",
   poweredByHeader: false,
+  // Django URLs end in "/": pass them through untouched instead of redirecting.
+  skipTrailingSlashRedirect: true,
   // In production Traefik sends /api and /admin straight to Django; these rewrites make
   // the same paths work locally and when the frontend is reached directly.
   async rewrites() {
-    return [
-      { source: "/api/:path*", destination: `${API_INTERNAL_URL}/api/:path*` },
-      { source: "/admin/:path*", destination: `${API_INTERNAL_URL}/admin/:path*` },
-      { source: "/static-api/:path*", destination: `${API_INTERNAL_URL}/static-api/:path*` },
-    ];
+    // `:path*` drops a trailing slash, so slash-ended paths get their own rule first.
+    return ["api", "admin", "static-api"].flatMap((prefix) => [
+      { source: `/${prefix}/:path*/`, destination: `${API_INTERNAL_URL}/${prefix}/:path*/` },
+      { source: `/${prefix}/:path*`, destination: `${API_INTERNAL_URL}/${prefix}/:path*` },
+    ]);
   },
   async headers() {
     return [
