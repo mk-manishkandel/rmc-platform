@@ -417,7 +417,7 @@ An appeal is allowed once per decision, within 30 days (a venue setting).
 
 | Field | Type | Notes |
 |---|---|---|
-| submission | 1:1 → Submission | |
+| submission | 1:1 → Submission, optional | Empty for imported back-issue articles (see 2.8a) |
 | edition | FK → Edition | |
 | section | FK → Section, optional | |
 | slug | slug | URL |
@@ -426,7 +426,7 @@ An appeal is allowed once per decision, within 30 days (a venue setting).
 | article_number | char, optional | e.g. `e2027004` |
 | published_at | datetime | |
 | license | enum | |
-| galley_pdf | FK → SubmissionFile | |
+| galley_pdf | FK → SubmissionFile, optional | Internal final PDF; public PDF link goes to NepJOL |
 | view_count, download_count | int | Updated in the background; bots and repeat clicks filtered (COUNTER-style) |
 | status | enum: `published`, `corrected`, `retracted` | |
 | received_at, revised_at, accepted_at | date | Printed on the article |
