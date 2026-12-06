@@ -15,6 +15,7 @@ export type EditionSummary = {
   review_mode: string;
   nepjol_issue_url: string;
   article_count: number;
+  is_accepting_submissions: boolean;
   description?: string;
 };
 

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CheckCircle2, Mail } from "lucide-react";
+import { CallCard } from "@/components/call-for-papers";
 import { Alert, Container } from "@/components/ui";
 import { api } from "@/lib/api";
 
@@ -42,6 +43,17 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
             Until it opens, please submit your manuscript by email to the Research Department.
           </Alert>
         </div>
+
+        {journal.open_calls.length > 0 && (
+          <section className="mt-10">
+            <h3 className="font-semibold text-slate-900">Current calls for papers</h3>
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
+              {journal.open_calls.map((c) => (
+                <CallCard key={c.slug} journal={journal.slug} call={c} showAction={false} />
+              ))}
+            </div>
+          </section>
+        )}
 
         <div className="mt-10 space-y-10">
           <section>

@@ -88,3 +88,33 @@ def test_signup_requires_terms(client, journal):
         content_type="application/json",
     )
     assert r.status_code == 400
+
+
+def test_open_calls_include_upcoming_and_skip_closed(client, journal):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.venues.models import Edition
+
+    now = timezone.now()
+    common = {"venue": journal, "status": Edition.Status.CFP_OPEN}
+    Edition.objects.create(
+        title="Open", slug="open", cfp_closes_at=now + timedelta(days=30), **common
+    )
+    Edition.objects.create(
+        title="Upcoming",
+        slug="upcoming",
+        cfp_opens_at=now + timedelta(days=1),
+        cfp_closes_at=now + timedelta(days=60),
+        **common,
+    )
+    Edition.objects.create(
+        title="Closed", slug="closed", cfp_closes_at=now - timedelta(days=1), **common
+    )
+
+    calls = client.get(f"/api/v1/journals/{journal.slug}/").json()["open_calls"]
+    assert [(c["title"], c["is_accepting_submissions"]) for c in calls] == [
+        ("Open", True),
+        ("Upcoming", False),
+    ]

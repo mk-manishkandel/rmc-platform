@@ -1,3 +1,5 @@
+from django.db.models import Q
+from django.utils import timezone
 from rest_framework import serializers
 
 from .models import Edition, EditorialBoardMember, Venue, Volume
@@ -59,8 +61,13 @@ class VenueDetailSerializer(VenueListSerializer):
         return BoardMemberSerializer(venue.board_members.filter(is_visible=True), many=True).data
 
     def get_open_calls(self, venue) -> list[dict]:
-        eds = venue.editions.filter(status=Edition.Status.CFP_OPEN).order_by("cfp_closes_at")
-        return [EditionSummarySerializer(e).data for e in eds if e.is_accepting_submissions]
+        """Calls that are open now or announced for later (not yet closed)."""
+        eds = (
+            venue.editions.filter(status=Edition.Status.CFP_OPEN)
+            .filter(Q(cfp_closes_at__isnull=True) | Q(cfp_closes_at__gt=timezone.now()))
+            .order_by("cfp_closes_at")
+        )
+        return EditionSummarySerializer(eds, many=True).data
 
 
 class VolumeSerializer(serializers.ModelSerializer):
@@ -72,6 +79,7 @@ class VolumeSerializer(serializers.ModelSerializer):
 class EditionSummarySerializer(serializers.ModelSerializer):
     volume = VolumeSerializer(read_only=True)
     article_count = serializers.SerializerMethodField()
+    is_accepting_submissions = serializers.BooleanField(read_only=True)
 
     class Meta:
         model = Edition
@@ -90,6 +98,7 @@ class EditionSummarySerializer(serializers.ModelSerializer):
             "review_mode",
             "nepjol_issue_url",
             "article_count",
+            "is_accepting_submissions",
         ]
 
     def get_article_count(self, edition) -> int:

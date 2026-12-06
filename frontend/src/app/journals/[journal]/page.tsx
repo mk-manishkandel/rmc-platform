@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { CallCard } from "@/components/call-for-papers";
 import { ArticleList, EditionCard } from "@/components/journal-bits";
 import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -41,6 +42,17 @@ export default async function JournalHome({ params }: Props) {
       </div>
 
       <aside className="space-y-8">
+        {journal.open_calls.length > 0 && (
+          <section aria-labelledby="cfp-heading" className="space-y-3">
+            <h2 id="cfp-heading" className="font-semibold text-slate-900">
+              Call for papers
+            </h2>
+            {journal.open_calls.map((c) => (
+              <CallCard key={c.slug} journal={slug} call={c} className="border-brand-200 bg-brand-50/40" />
+            ))}
+          </section>
+        )}
+
         <section className="rounded-xl border border-slate-200 p-5">
           <h2 className="font-semibold text-slate-900">Submit your research</h2>
           <p className="mt-2 text-sm text-slate-600">
@@ -51,17 +63,6 @@ export default async function JournalHome({ params }: Props) {
             How to submit
           </ButtonLink>
         </section>
-
-        {journal.open_calls.length > 0 && (
-          <section>
-            <h2 className="font-semibold text-slate-900">Open calls for papers</h2>
-            <ul className="mt-3 space-y-2 text-sm">
-              {journal.open_calls.map((c) => (
-                <li key={c.slug}>{c.title}</li>
-              ))}
-            </ul>
-          </section>
-        )}
 
         {(journal.aims_and_scope || journal.description) && (
           <section>

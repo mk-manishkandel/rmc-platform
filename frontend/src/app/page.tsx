@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, BookOpenCheck, Globe2, Users } from "lucide-react";
+import { CallCard } from "@/components/call-for-papers";
 import { ArticleList, JournalCard } from "@/components/journal-bits";
 import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
@@ -9,7 +10,11 @@ export const dynamic = "force-dynamic";
 export default async function HomePage() {
   const journals = await api.journals();
   const primary = journals[0];
-  const latest = primary ? await api.articles(primary.slug) : null;
+  const [latest, details] = await Promise.all([
+    primary ? api.articles(primary.slug) : null,
+    Promise.all(journals.map((j) => api.journal(j.slug))),
+  ]);
+  const calls = details.flatMap((j) => j.open_calls.map((call) => ({ journal: j, call })));
 
   return (
     <>
@@ -47,6 +52,26 @@ export default async function HomePage() {
           </div>
         </Container>
       </section>
+
+      {calls.length > 0 && (
+        <section aria-labelledby="calls-heading" className="border-b border-slate-200 bg-brand-50/50">
+          <Container className="py-12">
+            <h2 id="calls-heading" className="font-serif text-2xl font-semibold text-slate-900">
+              Call for papers
+            </h2>
+            <div className="mt-6 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {calls.map(({ journal, call }) => (
+                <CallCard
+                  key={`${journal.slug}-${call.slug}`}
+                  journal={journal.slug}
+                  journalName={journal.name}
+                  call={call}
+                />
+              ))}
+            </div>
+          </Container>
+        </section>
+      )}
 
       <Container className="py-14">
         <div className="grid gap-6 sm:grid-cols-3">
