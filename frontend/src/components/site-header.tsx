@@ -13,9 +13,8 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-slate-200 bg-white/95 backdrop-blur">
       <Container className="flex h-16 items-center justify-between gap-6">
         <Link href="/" className="flex items-center gap-3" aria-label="RMC home">
-          <span className="grid size-9 place-items-center rounded-md bg-brand-700 font-serif text-lg font-bold text-white">
-            R
-          </span>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimise */}
+          <img src="/bic-logo.svg" alt="" className="h-10 w-auto" width={57} height={40} />
           <span className="leading-tight">
             <span className="block text-sm font-semibold text-slate-900">
               Research Management Cell

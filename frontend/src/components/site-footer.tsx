@@ -34,6 +34,8 @@ export function SiteFooter() {
     <footer className="mt-20 border-t border-slate-200 bg-slate-50">
       <Container className="grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
+          {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimise */}
+          <img src="/bic-logo.svg" alt="Boston International College" className="mb-4 h-16 w-auto" width={91} height={64} />
           <p className="font-semibold text-slate-900">Research Management Cell</p>
           <p className="mt-2 text-sm text-slate-600">
             Boston International College

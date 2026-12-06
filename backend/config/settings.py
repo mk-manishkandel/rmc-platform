@@ -253,9 +253,16 @@ NEPJOL_USER_AGENT = "BIC-RMC-Platform/0.1 (+https://rmc.bic.edu.np)"
 # --- Admin (Unfold theme) ---------------------------------------------------
 UNFOLD = {
     "SITE_TITLE": "BIC RMC Admin",
-    "SITE_HEADER": "Research Management Cell",
-    "SITE_SUBHEADER": "Boston International College",
-    "SITE_SYMBOL": "menu_book",
+    "SITE_HEADER": "BIC RMC",
+    "SITE_SUBHEADER": "Research Management Cell",
+    "SITE_ICON": lambda request: static("admin-ui/bic-logo.svg"),
+    "SITE_FAVICONS": [
+        {
+            "rel": "icon",
+            "type": "image/svg+xml",
+            "href": lambda request: static("admin-ui/bic-icon.svg"),
+        }
+    ],
     "SITE_URL": SITE_URL,
     "SHOW_HISTORY": True,
     "SHOW_VIEW_ON_SITE": True,
