@@ -39,8 +39,17 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
         </p>
         <div className="mt-6">
           <Alert>
-            Online submission with tracking and peer review is being launched on this platform.
-            Until it opens, please submit your manuscript by email to the Research Department.
+            <strong className="font-semibold">How to submit:</strong> email your manuscript as a
+            Word file to{" "}
+            {journal.contact_email ? (
+              <a href={`mailto:${journal.contact_email}`} className="font-medium underline">
+                {journal.contact_email}
+              </a>
+            ) : (
+              "the Research Department (see Contact)"
+            )}
+            {journal.open_calls.length > 0 && ", naming the call you are submitting to in the subject line"}
+            . Online submission with tracking is coming soon to this site.
           </Alert>
         </div>
 
@@ -49,7 +58,7 @@ export default async function SubmitPage({ params }: { params: Promise<{ journal
             <h3 className="font-semibold text-slate-900">Current calls for papers</h3>
             <div className="mt-4 grid gap-4 md:grid-cols-2">
               {journal.open_calls.map((c) => (
-                <CallCard key={c.slug} journal={journal.slug} call={c} showAction={false} />
+                <CallCard key={c.slug} journal={journal.slug} call={c} showAction={false} byEmail />
               ))}
             </div>
           </section>
