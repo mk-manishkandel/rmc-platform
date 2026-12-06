@@ -203,3 +203,19 @@ export type Submission = SubmissionSummary & {
 };
 
 export type Problem = { field: string; message: string };
+
+export type Me = {
+  id: number;
+  email: string;
+  title: string;
+  given_name: string;
+  family_name: string;
+  full_name: string;
+  affiliation: string;
+  department: string;
+  country: string;
+  phone: string;
+  orcid_id: string | null;
+  is_staff: boolean;
+  profile_complete: boolean;
+};

@@ -43,6 +43,9 @@ class User(AbstractBaseUser, PermissionsMixin):
     affiliation = models.CharField(max_length=255, blank=True)
     department = models.CharField(max_length=255, blank=True)
     country = models.CharField(max_length=2, blank=True, help_text="ISO 3166-1 alpha-2")
+    phone = models.CharField(
+        max_length=20, blank=True, help_text="International form, e.g. +9779812345678"
+    )
     orcid_id = models.CharField(max_length=19, unique=True, null=True, blank=True)
     bio = models.TextField(blank=True)
     photo = models.ImageField(upload_to="profiles/", blank=True)
@@ -75,6 +78,14 @@ class User(AbstractBaseUser, PermissionsMixin):
     @property
     def full_name(self) -> str:
         return " ".join(p for p in [self.given_name, self.family_name] if p)
+
+    # What every account must have before using the platform (set at signup, or on the
+    # "Set up your profile" page after signing in with Google or ORCID).
+    PROFILE_REQUIRED = ("given_name", "affiliation", "country", "phone")
+
+    @property
+    def profile_complete(self) -> bool:
+        return all(getattr(self, f) for f in self.PROFILE_REQUIRED)
 
     def get_full_name(self) -> str:
         return self.full_name

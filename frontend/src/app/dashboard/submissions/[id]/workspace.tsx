@@ -321,7 +321,17 @@ function Problems({ items }: { items: Problem[] }) {
       <p className="font-medium">Still needed</p>
       <ul className="mt-1 list-disc space-y-0.5 pl-5">
         {items.map((p, i) => (
-          <li key={i}>{p.message}</li>
+          <li key={i}>
+            {p.message}
+            {p.field === "profile" && (
+              <>
+                {" "}
+                <Link href="/account" className="font-medium underline">
+                  Open your profile
+                </Link>
+              </>
+            )}
+          </li>
         ))}
       </ul>
     </div>

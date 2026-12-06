@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { AuthCard } from "@/components/auth/auth-card";
+import { CountrySelect } from "@/components/country-select";
 import { SocialButtons } from "@/components/auth/social-buttons";
 import { Alert, Button, Field } from "@/components/ui";
 import { auth, errorFor, generalErrors, type AuthError } from "@/lib/auth";
@@ -11,6 +12,7 @@ export default function RegisterPage() {
   const [errors, setErrors] = useState<AuthError[]>([]);
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [country, setCountry] = useState("NP");
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -23,7 +25,8 @@ export default function RegisterPage() {
       given_name: f.get("given_name"),
       family_name: f.get("family_name"),
       affiliation: f.get("affiliation"),
-      country: f.get("country"),
+      country,
+      phone: f.get("phone"),
       accept_terms: f.get("accept_terms") === "on",
     });
     setBusy(false);
@@ -38,41 +41,132 @@ export default function RegisterPage() {
     return (
       <AuthCard title="Check your email">
         <Alert tone="success">
-          We sent a confirmation link to <strong>{done}</strong>. Open it to activate your account.
+          We sent a confirmation link to <strong>{done}</strong>. Open it to
+          activate your account.
         </Alert>
       </AuthCard>
     );
   }
 
-  const known = ["email", "password", "given_name", "family_name", "affiliation", "country", "accept_terms"];
+  const known = [
+    "email",
+    "password",
+    "given_name",
+    "family_name",
+    "affiliation",
+    "country",
+    "phone",
+    "accept_terms",
+  ];
   return (
     <AuthCard
       title="Create your account"
-      subtitle={<>Already registered? <Link href="/login" className="font-medium text-brand-700 hover:underline">Log in</Link></>}
+      subtitle={
+        <>
+          Already registered?{" "}
+          <Link
+            href="/login"
+            className="font-medium text-brand-700 hover:underline"
+          >
+            Log in
+          </Link>
+        </>
+      }
     >
       <SocialButtons />
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
-        {generalErrors(errors, known).map((m) => <Alert key={m} tone="error">{m}</Alert>)}
+        {generalErrors(errors, known).map((m) => (
+          <Alert key={m} tone="error">
+            {m}
+          </Alert>
+        ))}
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Given name" name="given_name" autoComplete="given-name" required error={errorFor(errors, "given_name")} />
-          <Field label="Family name" name="family_name" autoComplete="family-name" error={errorFor(errors, "family_name")} />
+          <Field
+            label="Given name"
+            name="given_name"
+            autoComplete="given-name"
+            required
+            error={errorFor(errors, "given_name")}
+          />
+          <Field
+            label="Family name"
+            name="family_name"
+            autoComplete="family-name"
+            error={errorFor(errors, "family_name")}
+          />
         </div>
-        <Field label="Email" name="email" type="email" autoComplete="email" required error={errorFor(errors, "email")} />
-        <Field label="Password" name="password" type="password" autoComplete="new-password" required minLength={10}
-          hint="At least 10 characters." error={errorFor(errors, "password")} />
-        <Field label="Institution / affiliation" name="affiliation" autoComplete="organization" error={errorFor(errors, "affiliation")} />
-        <Field label="Country code" name="country" maxLength={2} placeholder="NP" hint="Two letters, e.g. NP, IN, US." error={errorFor(errors, "country")} />
+        <Field
+          label="Email"
+          name="email"
+          type="email"
+          autoComplete="email"
+          required
+          error={errorFor(errors, "email")}
+        />
+        <Field
+          label="Password"
+          name="password"
+          type="password"
+          autoComplete="new-password"
+          required
+          minLength={10}
+          hint="At least 10 characters."
+          error={errorFor(errors, "password")}
+        />
+        <Field
+          label="Phone number"
+          name="phone"
+          type="tel"
+          autoComplete="tel"
+          required
+          placeholder="98XXXXXXXX"
+          hint="Nepali numbers without +977; others with their country code, e.g. +44 …"
+          error={errorFor(errors, "phone")}
+        />
+        <Field
+          label="Institution / affiliation"
+          name="affiliation"
+          autoComplete="organization"
+          required
+          error={errorFor(errors, "affiliation")}
+        />
+        <CountrySelect
+          id="country"
+          label="Country"
+          value={country}
+          onChange={setCountry}
+          required
+          error={errorFor(errors, "country")}
+        />
         <div>
           <label className="flex items-start gap-2 text-sm text-slate-700">
-            <input type="checkbox" name="accept_terms" className="mt-1" required />
+            <input
+              type="checkbox"
+              name="accept_terms"
+              className="mt-1"
+              required
+            />
             <span>
-              I agree to the <Link href="/terms" className="text-brand-700 hover:underline">Terms of Use</Link> and{" "}
-              <Link href="/privacy" className="text-brand-700 hover:underline">Privacy Policy</Link>.
+              I agree to the{" "}
+              <Link href="/terms" className="text-brand-700 hover:underline">
+                Terms of Use
+              </Link>{" "}
+              and{" "}
+              <Link href="/privacy" className="text-brand-700 hover:underline">
+                Privacy Policy
+              </Link>
+              .
             </span>
           </label>
-          {errorFor(errors, "accept_terms") && <p className="mt-1 text-xs text-red-600">{errorFor(errors, "accept_terms")}</p>}
+          {errorFor(errors, "accept_terms") && (
+            <p className="mt-1 text-xs text-red-600">
+              {errorFor(errors, "accept_terms")}
+            </p>
+          )}
         </div>
-        <Button type="submit" disabled={busy} className="w-full">{busy ? "Creating account…" : "Create account"}</Button>
+        <Button type="submit" disabled={busy} className="w-full">
+          {busy ? "Creating account…" : "Create account"}
+        </Button>
       </form>
     </AuthCard>
   );

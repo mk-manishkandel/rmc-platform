@@ -35,11 +35,11 @@ export default function PrivacyPage() {
       <h2>What we collect</h2>
       <ul>
         <li>
-          <strong>Your account:</strong> name, email address, password (stored
-          only as a secure hash, never in readable form), affiliation and
-          country. If you sign in with Google or ORCID, we receive your name,
-          email address and, for ORCID, your ORCID iD. We never receive your
-          Google or ORCID password.
+          <strong>Your account:</strong> name, email address, phone number,
+          password (stored only as a secure hash, never in readable form),
+          affiliation, department and country. If you sign in with Google or
+          ORCID, we receive your name, email address and, for ORCID, your ORCID
+          iD. We never receive your Google or ORCID password.
         </li>
         <li>
           <strong>Your submissions:</strong> manuscripts and other files, title,
@@ -73,8 +73,8 @@ export default function PrivacyPage() {
           copyediting and publication.
         </li>
         <li>
-          To email you about your submissions, and to tell co-authors that a
-          paper listing them has been submitted.
+          To contact you by email or phone about your submissions, and to tell
+          co-authors that a paper listing them has been submitted.
         </li>
         <li>To protect the platform against misuse and fix problems.</li>
       </ul>
@@ -160,6 +160,14 @@ export default function PrivacyPage() {
         from the email address on your account; we will reply within 30 days. We
         may not be able to delete data that is part of a published article or
         that we must keep for the editorial record, but we will explain why.
+      </p>
+      <p>
+        You can see and correct your name, phone number, institution and country
+        yourself at any time under{" "}
+        <Link href="/account" className={a}>
+          Your profile
+        </Link>
+        .
       </p>
 
       <h2>Children</h2>

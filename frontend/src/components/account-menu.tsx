@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, LogOut, Settings } from "lucide-react";
+import { LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { auth, type AuthUser } from "@/lib/auth";
 
@@ -9,13 +9,17 @@ type Me = { full_name: string; email: string; is_staff: boolean };
 
 /** allauth's display is "Full Name <email>"; keep only the name. */
 function nameOf(user: AuthUser, me: Me | null) {
-  const name = me?.full_name || user.display.replace(/\s*<[^>]*>\s*$/, "").trim();
+  const name =
+    me?.full_name || user.display.replace(/\s*<[^>]*>\s*$/, "").trim();
   return name || user.email.split("@")[0];
 }
 
 function initials(name: string) {
   const parts = name.split(/\s+/).filter(Boolean);
-  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : name.slice(0, 2);
+  const letters =
+    parts.length > 1
+      ? parts[0][0] + parts[parts.length - 1][0]
+      : name.slice(0, 2);
   return letters.toUpperCase();
 }
 
@@ -95,16 +99,34 @@ export function AccountMenu() {
           className="absolute right-0 z-50 mt-2 w-64 overflow-hidden rounded-xl border border-slate-200 bg-white py-1 shadow-lg"
         >
           <div className="border-b border-slate-100 px-4 py-3">
-            <p className="truncate text-sm font-medium text-slate-900">{name}</p>
+            <p className="truncate text-sm font-medium text-slate-900">
+              {name}
+            </p>
             <p className="truncate text-xs text-slate-500">{user.email}</p>
           </div>
-          <Link href="/dashboard" role="menuitem" className={item} onClick={() => setOpen(false)}>
-            <LayoutDashboard className="size-4 text-slate-400" aria-hidden /> Dashboard
+          <Link
+            href="/dashboard"
+            role="menuitem"
+            className={item}
+            onClick={() => setOpen(false)}
+          >
+            <LayoutDashboard className="size-4 text-slate-400" aria-hidden />{" "}
+            Dashboard
+          </Link>
+          <Link
+            href="/account"
+            role="menuitem"
+            className={item}
+            onClick={() => setOpen(false)}
+          >
+            <UserRound className="size-4 text-slate-400" aria-hidden /> Your
+            profile
           </Link>
           {me?.is_staff && (
             // Django admin is served by the API, not the Next.js app: use a plain link.
             <a href="/admin/" role="menuitem" className={item}>
-              <Settings className="size-4 text-slate-400" aria-hidden /> Admin panel
+              <Settings className="size-4 text-slate-400" aria-hidden /> Admin
+              panel
             </a>
           )}
           <div className="my-1 border-t border-slate-100" />

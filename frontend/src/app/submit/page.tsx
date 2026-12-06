@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Container, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
+import { ProfileGate } from "@/components/profile-gate";
 import { StartSubmission, type JournalChoice } from "./start-submission";
 
 export const dynamic = "force-dynamic";
@@ -35,11 +36,13 @@ export default async function SubmitStartPage({
         back to it at any time before you submit.
       </PageHeader>
       <Container className="py-10">
-        <StartSubmission
-          journals={choices}
-          initialJournal={journal}
-          initialCall={call}
-        />
+        <ProfileGate>
+          <StartSubmission
+            journals={choices}
+            initialJournal={journal}
+            initialCall={call}
+          />
+        </ProfileGate>
       </Container>
     </>
   );

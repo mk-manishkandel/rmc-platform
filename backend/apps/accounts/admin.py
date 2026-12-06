@@ -15,7 +15,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
     change_password_form = AdminPasswordChangeForm
 
     ordering = ["-date_joined"]
-    list_display = ["person", "affiliation", "status_label", "staff_label", "date_joined"]
+    list_display = ["person", "phone", "affiliation", "status_label", "staff_label", "date_joined"]
     list_filter = [
         ("status", ChoicesDropdownFilter),
         "is_staff",
@@ -23,7 +23,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
         "is_active",
     ]
     list_filter_submit = True
-    search_fields = ["email", "given_name", "family_name", "affiliation", "orcid_id"]
+    search_fields = ["email", "given_name", "family_name", "affiliation", "orcid_id", "phone"]
     filter_horizontal = ["groups", "user_permissions", "expertise"]
     readonly_fields = ["last_login", "date_joined", "email_bounced_at"]
     warn_unsaved_form = True
@@ -39,7 +39,7 @@ class UserAdmin(BaseUserAdmin, ModelAdmin):
                 "fields": (
                     ("title", "given_name", "family_name"),
                     ("affiliation", "department"),
-                    ("country", "orcid_id"),
+                    ("phone", "country", "orcid_id"),
                     "bio",
                     "photo",
                 ),

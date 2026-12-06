@@ -22,7 +22,13 @@ def media(settings, tmp_path):
 @pytest.fixture
 def author(django_user_model):
     return django_user_model.objects.create_user(
-        email="author@example.com", password="x-Strong-pass-1", given_name="Asha", family_name="Rai"
+        email="author@example.com",
+        password="x-Strong-pass-1",
+        given_name="Asha",
+        family_name="Rai",
+        phone="+9779812345678",
+        affiliation="BIC",
+        country="NP",
     )
 
 
@@ -329,3 +335,13 @@ def test_editor_can_return_a_new_submission_straight_away(api, journal, editor):
     assert not d["events"][0]["from_author"]
     r = api.post(f"/api/v1/submissions/{pk}/submit/")
     assert r.status_code == 200 and r.json()["status"] == "submitted"
+
+
+def test_submitting_needs_a_phone_number(api, journal, author):
+    pk = create_draft(api)["id"]
+    complete(api, journal, pk)
+    author.phone = ""
+    author.save()
+    r = api.post(f"/api/v1/submissions/{pk}/submit/")
+    assert r.status_code == 400
+    assert r.json()["problems"][0]["field"] == "profile"

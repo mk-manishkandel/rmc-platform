@@ -120,7 +120,7 @@ def required_file_kinds(sub: Submission) -> list[str]:
 
 def check_ready(sub: Submission) -> list[Problem]:
     """Everything that must be in place before the author can submit."""
-    problems: list[Problem] = []
+    problems: list[Problem] = _profile_problems(sub)
     if sub.edition_id:
         if sub.edition.venue_id != sub.venue_id:
             problems.append(Problem("edition", "This call belongs to another journal."))
@@ -180,9 +180,15 @@ def check_ready(sub: Submission) -> list[Problem]:
     return problems
 
 
+def _profile_problems(sub: Submission) -> list[Problem]:
+    if not sub.submitter.profile_complete:
+        return [Problem("profile", "Complete your profile (including your phone number) first.")]
+    return []
+
+
 def check_revision_ready(sub: Submission) -> list[Problem]:
     have = set(sub.files.filter(round=sub.current_round + 1).values_list("kind", flat=True))
-    problems = []
+    problems = _profile_problems(sub)
     if not have & {SubmissionFile.Kind.ANONYMIZED, SubmissionFile.Kind.MANUSCRIPT}:
         problems.append(Problem("files", "Upload the revised manuscript."))
     if SubmissionFile.Kind.RESPONSE not in have:
