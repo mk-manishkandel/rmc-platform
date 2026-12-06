@@ -21,9 +21,16 @@ class Article(TimeStampedModel):
         CORRECTED = "corrected", "Corrected"
         RETRACTED = "retracted", "Retracted"
 
-    venue = models.ForeignKey(Venue, on_delete=models.PROTECT, related_name="articles")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.PROTECT, related_name="articles", verbose_name="journal"
+    )
     edition = models.ForeignKey(
-        Edition, null=True, blank=True, on_delete=models.PROTECT, related_name="articles"
+        Edition,
+        null=True,
+        blank=True,
+        on_delete=models.PROTECT,
+        related_name="articles",
+        verbose_name="issue",
     )
     section = models.ForeignKey(
         Section, null=True, blank=True, on_delete=models.SET_NULL, related_name="articles"
@@ -140,7 +147,9 @@ class HarvestRun(models.Model):
         PARTIAL = "partial", "Partial"
         FAILED = "failed", "Failed"
 
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="harvest_runs")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="harvest_runs", verbose_name="journal"
+    )
     started_at = models.DateTimeField(auto_now_add=True)
     finished_at = models.DateTimeField(null=True, blank=True)
     from_date = models.DateField(null=True, blank=True, help_text="Incremental harvest start")
@@ -153,6 +162,7 @@ class HarvestRun(models.Model):
 
     class Meta:
         ordering = ["-started_at"]
+        verbose_name = "NepJOL sync run"
 
     def __str__(self) -> str:
         return f"{self.venue} harvest {self.started_at:%Y-%m-%d %H:%M} ({self.status})"

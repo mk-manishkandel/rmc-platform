@@ -6,6 +6,7 @@ All environment-specific values come from environment variables (see `.env.examp
 from pathlib import Path
 
 import environ
+from django.templatetags.static import static
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
@@ -27,6 +28,10 @@ CSRF_TRUSTED_ORIGINS = env("CSRF_TRUSTED_ORIGINS")
 SITE_URL = env("SITE_URL").rstrip("/")
 
 INSTALLED_APPS = [
+    # Admin theme: must come before django.contrib.admin
+    "unfold",
+    "unfold.contrib.filters",
+    "unfold.contrib.forms",
     "django.contrib.admin",
     "django.contrib.auth",
     "django.contrib.contenttypes",
@@ -113,6 +118,9 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
 ]
 
+# Django admin login has no "next" field in the Unfold theme: land on the dashboard.
+LOGIN_REDIRECT_URL = "/admin/"
+
 AUTHENTICATION_BACKENDS = [
     "django.contrib.auth.backends.ModelBackend",
     "allauth.account.auth_backends.AuthenticationBackend",
@@ -123,11 +131,13 @@ LANGUAGE_CODE = "en"
 TIME_ZONE = env("TIME_ZONE")
 USE_I18N = True
 USE_TZ = True
+FORMAT_MODULE_PATH = ["config.formats"]
 
 # --- Static & media ---------------------------------------------------------
 # Served under /static-api/ so Traefik routes it to Django (the frontend owns /).
 STATIC_URL = "/static-api/"
 STATIC_ROOT = env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles"))
+STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 # Media is private: never served by URL directly; downloads go through API views.
 MEDIA_URL = "/api/media/"
@@ -236,6 +246,42 @@ CELERY_TASK_ACKS_LATE = True
 # --- NepJOL integration -----------------------------------------------------
 NEPJOL_HTTP_TIMEOUT = 30
 NEPJOL_USER_AGENT = "BIC-RMC-Platform/0.1 (+https://rmc.bic.edu.np)"
+
+# --- Admin (Unfold theme) ---------------------------------------------------
+UNFOLD = {
+    "SITE_TITLE": "BIC RMC Admin",
+    "SITE_HEADER": "Research Management Cell",
+    "SITE_SUBHEADER": "Boston International College",
+    "SITE_SYMBOL": "menu_book",
+    "SITE_URL": SITE_URL,
+    "SHOW_HISTORY": True,
+    "SHOW_VIEW_ON_SITE": True,
+    "SHOW_BACK_BUTTON": True,
+    "ENVIRONMENT": "apps.core.admin_ui.environment_callback",
+    "DASHBOARD_CALLBACK": "apps.core.admin_ui.dashboard_callback",
+    "STYLES": [lambda request: static("admin-ui/rmc.css")],
+    # BIC blue (Tailwind "blue" scale; brand colour #1e3a8a sits at 900).
+    "COLORS": {
+        "primary": {
+            "50": "oklch(97% .014 254.604)",
+            "100": "oklch(93.2% .032 255.585)",
+            "200": "oklch(88.2% .059 254.128)",
+            "300": "oklch(80.9% .105 251.813)",
+            "400": "oklch(70.7% .165 254.624)",
+            "500": "oklch(62.3% .214 259.815)",
+            "600": "oklch(54.6% .245 262.881)",
+            "700": "oklch(48.8% .243 264.376)",
+            "800": "oklch(42.4% .199 265.638)",
+            "900": "oklch(37.9% .146 265.522)",
+            "950": "oklch(28.2% .091 267.935)",
+        },
+    },
+    "SIDEBAR": {
+        "show_search": True,
+        "show_all_applications": True,
+        "navigation": "apps.core.admin_ui.navigation",
+    },
+}
 
 # --- Logging ----------------------------------------------------------------
 LOGGING = {

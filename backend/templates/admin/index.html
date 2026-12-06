@@ -1,0 +1,124 @@
+{% extends "admin/base.html" %}
+{% load i18n unfold %}
+
+{% block title %}Dashboard | {{ site_title }}{% endblock %}
+
+{% block branding %}
+    {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="rmc-dash">
+    <div class="rmc-hello">
+        <div>
+            <h1 class="rmc-h1 text-important">Welcome, {{ request.user.given_name|default:request.user.email }}</h1>
+            <p class="text-subtle">Here is what is happening across the Research Management Cell.</p>
+        </div>
+        <div class="rmc-quick">
+            {% if perms.venues.add_edition %}
+                <a class="rmc-btn rmc-btn-primary" href="{% url 'admin:venues_edition_add' %}"><span class="material-symbols-outlined">add</span> New issue</a>
+            {% endif %}
+            {% if perms.publishing.add_article %}
+                <a class="rmc-btn" href="{% url 'admin:publishing_article_add' %}"><span class="material-symbols-outlined">post_add</span> Add article</a>
+            {% endif %}
+            {% if perms.accounts.add_user %}
+                <a class="rmc-btn" href="{% url 'admin:accounts_user_add' %}"><span class="material-symbols-outlined">person_add</span> Add user</a>
+            {% endif %}
+        </div>
+    </div>
+
+    <div class="rmc-kpis">
+        {% for k in kpis %}
+            {% component "unfold/components/card.html" with href=k.href size="md" %}
+                <div class="rmc-kpi">
+                    <span class="material-symbols-outlined rmc-kpi-icon">{{ k.icon }}</span>
+                    <div>
+                        <p class="text-subtle rmc-kpi-label">{{ k.label }}</p>
+                        <p class="text-important rmc-kpi-value">{{ k.value }}</p>
+                        <p class="text-subtle rmc-kpi-note">{{ k.note }}</p>
+                    </div>
+                </div>
+            {% endcomponent %}
+        {% endfor %}
+    </div>
+
+    <div class="rmc-cols">
+        <div class="rmc-main">
+            {% component "unfold/components/card.html" with title="Recently published" %}
+                {% if recent_articles %}
+                    <ul class="rmc-list">
+                        {% for a in recent_articles %}
+                            <li>
+                                <a href="{% url 'admin:publishing_article_change' a.pk %}" class="text-important rmc-list-title">{{ a.title }}</a>
+                                <p class="text-subtle rmc-list-meta">
+                                    {% for au in a.authors.all %}{{ au.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}
+                                    · {{ a.edition.title|default:a.venue.short_name }}
+                                    {% if a.published_at %}· {{ a.published_at|date:"j M Y" }}{% endif %}
+                                </p>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% else %}
+                    <p class="text-subtle">No articles yet.</p>
+                {% endif %}
+            {% endcomponent %}
+        </div>
+
+        <div class="rmc-side">
+            {% component "unfold/components/card.html" with title="Journals" %}
+                <ul class="rmc-list">
+                    {% for j in journals %}
+                        <li class="rmc-row">
+                            <a href="{% url 'admin:venues_venue_change' j.pk %}" class="text-important rmc-list-title">{{ j.short_name|default:j.name }}</a>
+                            <span class="text-subtle">{{ j.n_issues }} issue{{ j.n_issues|pluralize }} · {{ j.n_articles }} article{{ j.n_articles|pluralize }}</span>
+                        </li>
+                    {% empty %}
+                        <li class="text-subtle">No journals yet.</li>
+                    {% endfor %}
+                </ul>
+            {% endcomponent %}
+
+            {% component "unfold/components/card.html" with title="NepJOL sync" %}
+                {% if last_harvest %}
+                    <div class="rmc-row">
+                        <span class="text-subtle">Last run</span>
+                        <span class="text-important">{{ last_harvest.started_at|date:"j M Y, H:i" }}</span>
+                    </div>
+                    <div class="rmc-row">
+                        <span class="text-subtle">Result</span>
+                        {% if last_harvest.status == "success" %}
+                            {% component "unfold/helpers/label.html" with variant="success" text="Success" %}{% endcomponent %}
+                        {% elif last_harvest.status == "running" %}
+                            {% component "unfold/helpers/label.html" with variant="info" text="Running" %}{% endcomponent %}
+                        {% else %}
+                            {% component "unfold/helpers/label.html" with variant="danger" text=last_harvest.get_status_display %}{% endcomponent %}
+                        {% endif %}
+                    </div>
+                    <div class="rmc-row">
+                        <span class="text-subtle">Changes</span>
+                        <span class="text-important">{{ last_harvest.created }} new · {{ last_harvest.updated }} updated</span>
+                    </div>
+                {% else %}
+                    <p class="text-subtle">Not run yet. It runs automatically every night.</p>
+                {% endif %}
+                {% if perms.publishing.view_harvestrun %}
+                    <a class="rmc-btn rmc-btn-block" href="{% url 'admin:publishing_harvestrun_changelist' %}"><span class="material-symbols-outlined">sync</span> Open sync log</a>
+                {% endif %}
+            {% endcomponent %}
+
+            {% if open_calls %}
+                {% component "unfold/components/card.html" with title="Open calls for papers" %}
+                    <ul class="rmc-list">
+                        {% for e in open_calls %}
+                            <li class="rmc-row">
+                                <a href="{% url 'admin:venues_edition_change' e.pk %}" class="text-important rmc-list-title">{{ e.title }}</a>
+                                <span class="text-subtle">{% if e.cfp_closes_at %}closes {{ e.cfp_closes_at|date:"j M" }}{% endif %}</span>
+                            </li>
+                        {% endfor %}
+                    </ul>
+                {% endcomponent %}
+            {% endif %}
+        </div>
+    </div>
+</div>
+{% endblock %}

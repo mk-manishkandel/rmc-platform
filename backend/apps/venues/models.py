@@ -61,6 +61,7 @@ class Venue(TimeStampedModel):
 
     class Meta:
         ordering = ["name"]
+        verbose_name = "journal"
 
     def __str__(self) -> str:
         return self.short_name or self.name
@@ -71,7 +72,9 @@ class Venue(TimeStampedModel):
 
 
 class Volume(TimeStampedModel):
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="volumes")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="volumes", verbose_name="journal"
+    )
     number = models.PositiveIntegerField()
     year = models.PositiveIntegerField()
     title = models.CharField(max_length=255, blank=True)
@@ -108,7 +111,9 @@ class Edition(TimeStampedModel):
         PUBLISHED = "published", "Published"
         ARCHIVED = "archived", "Archived"
 
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="editions")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="editions", verbose_name="journal"
+    )
     volume = models.ForeignKey(
         Volume, null=True, blank=True, on_delete=models.PROTECT, related_name="editions"
     )
@@ -137,6 +142,7 @@ class Edition(TimeStampedModel):
 
     class Meta:
         ordering = ["-published_at", "-created_at"]
+        verbose_name = "issue"
         constraints = [
             models.UniqueConstraint(fields=["venue", "slug"], name="edition_slug_unique"),
         ]
@@ -163,7 +169,9 @@ class Edition(TimeStampedModel):
 class Section(TimeStampedModel):
     """A journal section (permanent when `edition` is empty) or a track of one edition."""
 
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="sections")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="sections", verbose_name="journal"
+    )
     edition = models.ForeignKey(
         Edition, null=True, blank=True, on_delete=models.CASCADE, related_name="sections"
     )
@@ -180,7 +188,9 @@ class Section(TimeStampedModel):
 
 
 class ArticleType(TimeStampedModel):
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="article_types")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="article_types", verbose_name="journal"
+    )
     name = models.CharField(max_length=100)
     code = models.CharField(max_length=10, blank=True, help_text="NepJOL section code, e.g. ART")
     word_limit = models.PositiveIntegerField(null=True, blank=True)
@@ -223,7 +233,9 @@ class RoleAssignment(TimeStampedModel):
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="role_assignments"
     )
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="role_assignments")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="role_assignments", verbose_name="journal"
+    )
     edition = models.ForeignKey(
         Edition, null=True, blank=True, on_delete=models.CASCADE, related_name="role_assignments"
     )
@@ -236,6 +248,7 @@ class RoleAssignment(TimeStampedModel):
     ends_on = models.DateField(null=True, blank=True)
 
     class Meta:
+        verbose_name = "editorial role"
         constraints = [
             models.UniqueConstraint(
                 fields=["user", "venue", "edition", "section", "role"],
@@ -258,7 +271,9 @@ class RoleAssignment(TimeStampedModel):
 class EditorialBoardMember(TimeStampedModel):
     """Public editorial board listing (separate from permissions)."""
 
-    venue = models.ForeignKey(Venue, on_delete=models.CASCADE, related_name="board_members")
+    venue = models.ForeignKey(
+        Venue, on_delete=models.CASCADE, related_name="board_members", verbose_name="journal"
+    )
     user = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL
     )
@@ -270,6 +285,7 @@ class EditorialBoardMember(TimeStampedModel):
 
     class Meta:
         ordering = ["order", "name"]
+        verbose_name = "editorial board member"
 
     def __str__(self) -> str:
         return f"{self.name} ({self.position})"
