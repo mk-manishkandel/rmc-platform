@@ -5,7 +5,16 @@ from rest_framework import serializers
 from .models import Edition, EditorialBoardMember, Venue, Volume
 
 
+class MediaURLField(serializers.FileField):
+    """A file's site-relative URL (the frontend fetches the API from inside Docker)."""
+
+    def to_representation(self, value):
+        return value.url if value else None
+
+
 class VenueListSerializer(serializers.ModelSerializer):
+    logo = MediaURLField(read_only=True)
+    icon = MediaURLField(read_only=True)
     nepjol_url = serializers.CharField(read_only=True)
     article_count = serializers.IntegerField(read_only=True)
     latest_edition = serializers.SerializerMethodField()
@@ -22,6 +31,7 @@ class VenueListSerializer(serializers.ModelSerializer):
             "issn_online",
             "brand_color",
             "logo",
+            "icon",
             "publishing_host",
             "nepjol_url",
             "article_count",

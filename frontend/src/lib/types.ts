@@ -29,6 +29,7 @@ export type Journal = {
   issn_online: string;
   brand_color: string;
   logo: string | null;
+  icon: string | null;
   publishing_host: "nepjol" | "self";
   nepjol_url: string;
   article_count: number;

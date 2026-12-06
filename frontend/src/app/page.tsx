@@ -95,6 +95,7 @@ export default async function HomePage() {
           {primary && current && (
             <IssueCover
               journal={primary.short_name || primary.name}
+              icon={primary.icon}
               issn={primary.issn_online}
               slug={primary.slug}
               edition={current}
@@ -241,11 +242,13 @@ export default async function HomePage() {
 /** The current issue drawn as a journal cover. */
 function IssueCover({
   journal,
+  icon,
   issn,
   slug,
   edition,
 }: {
   journal: string;
+  icon: string | null;
   issn: string;
   slug: string;
   edition: EditionSummary;
@@ -260,10 +263,18 @@ function IssueCover({
         className="absolute inset-y-0 left-0 w-2 bg-accent-500"
         aria-hidden
       />
-      <p className="text-xs font-semibold tracking-[0.2em] text-brand-200 uppercase">
-        Current issue
-      </p>
-      <p className="mt-10 font-serif text-3xl leading-tight font-semibold">
+      <div className="flex items-start justify-between gap-4">
+        <p className="text-xs font-semibold tracking-[0.2em] text-brand-200 uppercase">
+          Current issue
+        </p>
+        {icon && (
+          <span className="grid size-14 shrink-0 place-items-center rounded-md bg-white p-1.5">
+            {/* eslint-disable-next-line @next/next/no-img-element -- uploaded SVG mark */}
+            <img src={icon} alt="" className="size-full object-contain" />
+          </span>
+        )}
+      </div>
+      <p className="mt-4 font-serif text-3xl leading-tight font-semibold">
         {journal}
       </p>
       <div className="mt-3 h-px w-16 bg-white/40" aria-hidden />

@@ -1,10 +1,10 @@
-from django.conf import settings
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.accounts.views import MeView
 from apps.core.views import HealthView
+from apps.venues.views import venue_media
 
 admin.site.site_header = "RMC Platform administration"
 admin.site.site_title = "RMC admin"
@@ -28,7 +28,8 @@ urlpatterns = [
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="api-docs"),
 ]
 
-if settings.DEBUG:
-    from django.conf.urls.static import static
-
-    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
+# Journal logos are public. Nothing else under MEDIA_ROOT is: manuscripts are served
+# only through the submissions API, after a permission check.
+urlpatterns += [
+    re_path(r"^api/media/venues/(?P<path>[^/]+)$", venue_media, name="venue-media"),
+]

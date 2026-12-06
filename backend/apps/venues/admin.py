@@ -84,7 +84,8 @@ class VenueAdmin(ModelAdmin):
                 "fields": (
                     ("issn_print", "issn_online"),
                     ("publisher", "contact_email"),
-                    ("logo", "brand_color"),
+                    ("logo", "icon"),
+                    "brand_color",
                     "default_license",
                 ),
             },

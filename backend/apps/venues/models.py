@@ -10,6 +10,8 @@ from django.utils import timezone
 
 from apps.core.models import TimeStampedModel
 
+from .validators import validate_logo
+
 
 class Venue(TimeStampedModel):
     """Something that publishes: a journal, or (later) a conference series."""
@@ -40,7 +42,18 @@ class Venue(TimeStampedModel):
     issn_online = models.CharField(max_length=9, blank=True)
     publisher = models.CharField(max_length=255, default="Research Management Cell, BIC")
     contact_email = models.EmailField(blank=True)
-    logo = models.ImageField(upload_to="venues/", blank=True)
+    logo = models.FileField(
+        upload_to="venues/",
+        blank=True,
+        validators=[validate_logo],
+        help_text="Full logo with the journal name. SVG preferred; PNG, JPEG or WebP also work.",
+    )
+    icon = models.FileField(
+        upload_to="venues/",
+        blank=True,
+        validators=[validate_logo],
+        help_text="Square mark without text, used where space is small. SVG preferred.",
+    )
     brand_color = models.CharField(max_length=7, default="#1e3a8a")
     default_license = models.CharField(
         max_length=20, choices=License.choices, default=License.CC_BY_4

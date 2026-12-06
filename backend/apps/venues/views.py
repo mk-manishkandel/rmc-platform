@@ -1,5 +1,10 @@
+from pathlib import Path
+
+from django.conf import settings
 from django.db.models import Count, Q
 from django.shortcuts import get_object_or_404
+from django.views.decorators.cache import cache_control
+from django.views.static import serve
 from rest_framework import generics
 from rest_framework.permissions import AllowAny
 
@@ -70,3 +75,13 @@ class EditionDetailView(generics.RetrieveAPIView):
             venue__is_active=True,
             status__in=PUBLIC_EDITION_STATUSES + [Edition.Status.CFP_OPEN],
         ).select_related("volume")
+
+
+@cache_control(public=True, max_age=86400)
+def venue_media(request, path):
+    """Serve journal logos, which are public. Nothing else in MEDIA_ROOT is served here."""
+    response = serve(request, path, document_root=Path(settings.MEDIA_ROOT) / "venues")
+    # Belt and braces for SVG: even if one slipped past the upload check, nothing runs.
+    response["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response

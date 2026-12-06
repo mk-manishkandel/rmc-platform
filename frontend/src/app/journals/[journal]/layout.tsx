@@ -1,8 +1,19 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Container } from "@/components/ui";
 import { api } from "@/lib/api";
 
 export const dynamic = "force-dynamic";
+
+/** Journal pages carry the journal's own mark in the browser tab. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ journal: string }>;
+}): Promise<Metadata> {
+  const journal = await api.journal((await params).journal).catch(() => null);
+  return journal?.icon ? { icons: { icon: journal.icon } } : {};
+}
 
 export default async function JournalLayout({
   children,
@@ -21,12 +32,33 @@ export default async function JournalLayout({
   ];
   return (
     <>
-      <div className="border-b border-slate-200" style={{ backgroundColor: `${journal.brand_color}0d` }}>
+      <div
+        className="border-b border-slate-200"
+        style={{ backgroundColor: `${journal.brand_color}0d` }}
+      >
         <Container className="py-8">
-          <Link href={`/journals/${slug}`} className="font-serif text-2xl font-semibold text-slate-900 sm:text-3xl">
-            {journal.name}
+          <Link
+            href={`/journals/${slug}`}
+            className="inline-block font-serif text-2xl font-semibold text-slate-900 sm:text-3xl"
+          >
+            {journal.logo ? (
+              // eslint-disable-next-line @next/next/no-img-element -- uploaded SVG logo
+              <img
+                src={journal.logo}
+                alt={journal.name}
+                className="h-16 w-auto sm:h-20"
+              />
+            ) : (
+              journal.name
+            )}
           </Link>
-          <p className="mt-1 text-sm text-slate-600">
+          <p
+            className={
+              journal.logo
+                ? "mt-3 text-sm text-slate-600"
+                : "mt-1 text-sm text-slate-600"
+            }
+          >
             {journal.issn_online && <>ISSN {journal.issn_online} (online) · </>}
             {journal.publisher}
             {journal.nepjol_url && (

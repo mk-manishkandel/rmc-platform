@@ -9,16 +9,28 @@ export function JournalCard({ journal }: { journal: Journal }) {
   return (
     <article className="flex flex-col rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:shadow-md">
       <div className="flex items-start gap-4">
-        <div
-          className="grid size-14 shrink-0 place-items-center rounded-lg font-serif text-lg font-bold text-white"
-          style={{ backgroundColor: journal.brand_color }}
-          aria-hidden
-        >
-          {journal.short_name.replace(/[^A-Za-z]/g, "").slice(0, 3)}
-        </div>
+        {journal.icon ? (
+          // eslint-disable-next-line @next/next/no-img-element -- small uploaded SVG
+          <img
+            src={journal.icon}
+            alt=""
+            className="size-14 shrink-0 object-contain"
+          />
+        ) : (
+          <div
+            className="grid size-14 shrink-0 place-items-center rounded-lg font-serif text-lg font-bold text-white"
+            style={{ backgroundColor: journal.brand_color }}
+            aria-hidden
+          >
+            {journal.short_name.replace(/[^A-Za-z]/g, "").slice(0, 3)}
+          </div>
+        )}
         <div>
           <h3 className="font-serif text-xl font-semibold text-slate-900">
-            <Link href={`/journals/${journal.slug}`} className="hover:text-brand-700">
+            <Link
+              href={`/journals/${journal.slug}`}
+              className="hover:text-brand-700"
+            >
               {journal.name}
             </Link>
           </h3>
@@ -44,10 +56,16 @@ export function JournalCard({ journal }: { journal: Journal }) {
         )}
       </dl>
       <div className="mt-6 flex flex-wrap gap-3 text-sm font-medium">
-        <Link href={`/journals/${journal.slug}`} className="text-brand-700 hover:underline">
+        <Link
+          href={`/journals/${journal.slug}`}
+          className="text-brand-700 hover:underline"
+        >
           Journal home →
         </Link>
-        <Link href={`/journals/${journal.slug}/archive`} className="text-brand-700 hover:underline">
+        <Link
+          href={`/journals/${journal.slug}/archive`}
+          className="text-brand-700 hover:underline"
+        >
           Archive →
         </Link>
       </div>
@@ -55,7 +73,13 @@ export function JournalCard({ journal }: { journal: Journal }) {
   );
 }
 
-export function EditionCard({ journal, edition }: { journal: string; edition: EditionSummary }) {
+export function EditionCard({
+  journal,
+  edition,
+}: {
+  journal: string;
+  edition: EditionSummary;
+}) {
   return (
     <Link
       href={`/journals/${journal}/issues/${edition.slug}`}
@@ -65,10 +89,14 @@ export function EditionCard({ journal, edition }: { journal: string; edition: Ed
         <BookOpen className="size-6" aria-hidden />
       </span>
       <span>
-        <span className="block font-medium text-slate-900">{edition.title}</span>
+        <span className="block font-medium text-slate-900">
+          {edition.title}
+        </span>
         <span className="block text-sm text-slate-500">
-          {edition.article_count} article{edition.article_count === 1 ? "" : "s"}
-          {edition.published_at && ` · Published ${formatDate(edition.published_at)}`}
+          {edition.article_count} article
+          {edition.article_count === 1 ? "" : "s"}
+          {edition.published_at &&
+            ` · Published ${formatDate(edition.published_at)}`}
           {edition.kind === "special" && " · Special edition"}
         </span>
       </span>
@@ -94,15 +122,24 @@ export function ArticleItem({
         )}
       </div>
       <h3 className="font-serif text-lg font-semibold leading-snug text-slate-900">
-        <Link href={`/journals/${journal}/articles/${article.slug}`} className="hover:text-brand-700">
+        <Link
+          href={`/journals/${journal}/articles/${article.slug}`}
+          className="hover:text-brand-700"
+        >
           {article.title}
         </Link>
       </h3>
-      <p className="mt-1 text-sm text-slate-700">{authorLine(article.authors)}</p>
+      <p className="mt-1 text-sm text-slate-700">
+        {authorLine(article.authors)}
+      </p>
       <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-500">
-        {showEdition && article.edition && <span>{article.edition.replace(/-/g, " ")}</span>}
+        {showEdition && article.edition && (
+          <span>{article.edition.replace(/-/g, " ")}</span>
+        )}
         {article.pages && <span>pp. {article.pages}</span>}
-        {article.published_at && <span>{formatDate(article.published_at)}</span>}
+        {article.published_at && (
+          <span>{formatDate(article.published_at)}</span>
+        )}
         {article.doi && (
           <a
             href={`https://doi.org/${article.doi}`}
@@ -136,7 +173,12 @@ export function ArticleList({
   return (
     <ul className="divide-y divide-slate-200">
       {articles.map((a) => (
-        <ArticleItem key={a.slug} journal={journal} article={a} showEdition={showEdition} />
+        <ArticleItem
+          key={a.slug}
+          journal={journal}
+          article={a}
+          showEdition={showEdition}
+        />
       ))}
     </ul>
   );
