@@ -76,18 +76,27 @@ export function JournalCard({ journal }: { journal: Journal }) {
 export function EditionCard({
   journal,
   edition,
+  icon,
 }: {
   journal: string;
   edition: EditionSummary;
+  /** The journal's square icon; the issue's own cover wins if it has one. */
+  icon?: string | null;
 }) {
+  const image = edition.cover_image || icon;
   return (
     <Link
       href={`/journals/${journal}/issues/${edition.slug}`}
       className="group flex items-center gap-4 rounded-lg border border-slate-200 bg-white p-4 hover:border-brand-200 hover:bg-brand-50/40"
     >
-      <span className="grid size-12 place-items-center rounded-md bg-brand-50 text-brand-700 group-hover:bg-brand-100">
-        <BookOpen className="size-6" aria-hidden />
-      </span>
+      {image ? (
+        // eslint-disable-next-line @next/next/no-img-element -- small uploaded image
+        <img src={image} alt="" className="size-12 shrink-0 object-contain" />
+      ) : (
+        <span className="grid size-12 shrink-0 place-items-center rounded-md bg-brand-50 text-brand-700 group-hover:bg-brand-100">
+          <BookOpen className="size-6" aria-hidden />
+        </span>
+      )}
       <span>
         <span className="block font-medium text-slate-900">
           {edition.title}

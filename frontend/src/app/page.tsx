@@ -158,7 +158,12 @@ export default async function HomePage() {
             </h2>
             <div className="mt-4 space-y-2">
               {issues.slice(0, 4).map((e) => (
-                <EditionCard key={e.slug} journal={primary.slug} edition={e} />
+                <EditionCard
+                  key={e.slug}
+                  journal={primary.slug}
+                  edition={e}
+                  icon={primary.icon}
+                />
               ))}
             </div>
             <Link

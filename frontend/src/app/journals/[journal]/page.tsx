@@ -17,9 +17,14 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function JournalHome({ params }: Props) {
   const { journal: slug } = await params;
-  const [journal, editions] = await Promise.all([api.journal(slug), api.editions(slug)]);
+  const [journal, editions] = await Promise.all([
+    api.journal(slug),
+    api.editions(slug),
+  ]);
   const current = editions[0];
-  const currentArticles = current ? await api.editionArticles(slug, current.slug) : [];
+  const currentArticles = current
+    ? await api.editionArticles(slug, current.slug)
+    : [];
 
   return (
     <Container className="grid gap-10 py-10 lg:grid-cols-3">
@@ -28,10 +33,17 @@ export default async function JournalHome({ params }: Props) {
           <>
             <div className="flex items-end justify-between">
               <div>
-                <p className="text-sm font-medium text-brand-700">Current issue</p>
-                <h2 className="font-serif text-2xl font-semibold text-slate-900">{current.title}</h2>
+                <p className="text-sm font-medium text-brand-700">
+                  Current issue
+                </p>
+                <h2 className="font-serif text-2xl font-semibold text-slate-900">
+                  {current.title}
+                </h2>
               </div>
-              <Link href={`/journals/${slug}/issues/${current.slug}`} className="text-sm font-medium text-brand-700 hover:underline">
+              <Link
+                href={`/journals/${slug}/issues/${current.slug}`}
+                className="text-sm font-medium text-brand-700 hover:underline"
+              >
                 Full table of contents →
               </Link>
             </div>
@@ -49,23 +61,34 @@ export default async function JournalHome({ params }: Props) {
               Call for papers
             </h2>
             {journal.open_calls.map((c) => (
-              <CallCard key={c.slug} journal={slug} call={c} className="border-brand-200 bg-brand-50/40" />
+              <CallCard
+                key={c.slug}
+                journal={slug}
+                call={c}
+                className="border-brand-200 bg-brand-50/40"
+              />
             ))}
             <Link
               href={`/journals/${slug}/submit`}
               className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
             >
-              Submission guidelines <ArrowRight className="size-4" aria-hidden />
+              Submission guidelines{" "}
+              <ArrowRight className="size-4" aria-hidden />
             </Link>
           </section>
         ) : (
           <section className="rounded-xl border border-slate-200 p-5">
-            <h2 className="font-semibold text-slate-900">Submit your research</h2>
+            <h2 className="font-semibold text-slate-900">
+              Submit your research
+            </h2>
             <p className="mt-2 text-sm text-slate-600">
-              {journal.name} welcomes original research and review articles in management and
-              related fields.
+              {journal.name} welcomes original research and review articles in
+              management and related fields.
             </p>
-            <ButtonLink href={`/journals/${slug}/submit`} className="mt-4 w-full">
+            <ButtonLink
+              href={`/journals/${slug}/submit`}
+              className="mt-4 w-full"
+            >
               Submit a paper
             </ButtonLink>
           </section>
@@ -84,7 +107,12 @@ export default async function JournalHome({ params }: Props) {
           <h2 className="font-semibold text-slate-900">Issues</h2>
           <div className="mt-3 space-y-2">
             {editions.slice(0, 4).map((e) => (
-              <EditionCard key={e.slug} journal={slug} edition={e} />
+              <EditionCard
+                key={e.slug}
+                journal={slug}
+                edition={e}
+                icon={journal.icon}
+              />
             ))}
           </div>
         </section>

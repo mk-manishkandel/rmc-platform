@@ -14,7 +14,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function ArchivePage({ params }: Props) {
   const { journal } = await params;
-  const editions = await api.editions(journal);
+  const [editions, detail] = await Promise.all([
+    api.editions(journal),
+    api.journal(journal),
+  ]);
   const byYear = new Map<number | string, typeof editions>();
   for (const e of editions) {
     const year = e.volume?.year ?? e.published_at?.slice(0, 4) ?? "Other";
@@ -22,8 +25,12 @@ export default async function ArchivePage({ params }: Props) {
   }
   return (
     <Container className="py-10">
-      <h2 className="font-serif text-2xl font-semibold text-slate-900">Archive</h2>
-      {editions.length === 0 && <p className="mt-4 text-slate-600">No issues yet.</p>}
+      <h2 className="font-serif text-2xl font-semibold text-slate-900">
+        Archive
+      </h2>
+      {editions.length === 0 && (
+        <p className="mt-4 text-slate-600">No issues yet.</p>
+      )}
       <div className="mt-6 space-y-8">
         {[...byYear.entries()].map(([year, eds]) => (
           <section key={year}>
@@ -33,7 +40,12 @@ export default async function ArchivePage({ params }: Props) {
             </h3>
             <div className="grid gap-3 sm:grid-cols-2">
               {eds.map((e) => (
-                <EditionCard key={e.slug} journal={journal} edition={e} />
+                <EditionCard
+                  key={e.slug}
+                  journal={journal}
+                  edition={e}
+                  icon={detail.icon}
+                />
               ))}
             </div>
           </section>
