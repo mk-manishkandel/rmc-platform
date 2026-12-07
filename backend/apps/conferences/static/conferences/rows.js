@@ -239,6 +239,7 @@
   }
 
   function grow(ta) {
+    if (!ta.offsetWidth) return; // in a hidden tab: measured when it is shown
     ta.style.height = "auto";
     ta.style.height = ta.scrollHeight + 2 + "px";
   }
@@ -254,14 +255,16 @@
     var rows = parse(source.value, n, cfg.optionalFirst);
     source.hidden = true;
 
+    // wideLast: the last column (a paper's title) gets its own line under the
+    // others, starting below the second column, so long text has room.
+    var top = cfg.wideLast ? n - 1 : n;
     var table = document.createElement("table");
-    table.className = "rows-table";
+    table.className = "rows-table" + (cfg.wideLast ? " rows-two-line" : "");
     var head = "<thead><tr><th></th>";
-    cfg.columns.forEach(function (c) {
+    cfg.columns.slice(0, top).forEach(function (c) {
       head += "<th" + (c.width ? ' style="width:' + c.width + '"' : "") + ">" + c.label + "</th>";
     });
-    table.innerHTML = head + "<th></th></tr></thead><tbody></tbody>";
-    var body = table.querySelector("tbody");
+    table.innerHTML = head + "<th></th></tr></thead>";
 
     var foot = document.createElement("div");
     foot.className = "rows-foot";
@@ -281,15 +284,33 @@
     }
 
     function render(focus) {
-      body.innerHTML = "";
+      table.querySelectorAll("tbody").forEach(function (tb) { tb.remove(); });
       rows.forEach(function (r, i) {
+        // One <tbody> per item, so its one or two lines hover and separate together.
+        var item = document.createElement("tbody");
+        item.className = "rows-item";
         var tr = document.createElement("tr");
         var num = document.createElement("td");
         num.className = "rows-num";
         num.textContent = i + 1;
         tr.appendChild(num);
+        item.appendChild(tr);
+        var tr2 = null;
+        if (cfg.wideLast) {
+          tr2 = document.createElement("tr");
+          tr2.className = "rows-line2";
+          tr2.innerHTML =
+            '<td class="rows-num"></td><td class="rows-line2-label">' +
+            cfg.columns[n - 1].label + "</td>";
+          item.appendChild(tr2);
+        }
         r.forEach(function (cell, j) {
           var td = document.createElement("td");
+          var line = tr;
+          if (j >= top) {
+            line = tr2;
+            td.colSpan = top - 1;
+          }
           var choices = cfg.columns[j].choices;
           if (choices) {
             td.appendChild(
@@ -298,7 +319,7 @@
                 save();
               })
             );
-            tr.appendChild(td);
+            line.appendChild(td);
             return;
           }
           var ta = document.createElement("textarea");
@@ -338,7 +359,7 @@
             render();
           });
           td.appendChild(ta);
-          tr.appendChild(td);
+          line.appendChild(td);
         });
         var act = document.createElement("td");
         act.className = "rows-actions";
@@ -353,11 +374,12 @@
         b[1].onclick = function () { rows.splice(i + 1, 0, rows.splice(i, 1)[0]); save(); render(); };
         b[2].onclick = function () { rows.splice(i, 1); save(); render(); };
         tr.appendChild(act);
-        body.appendChild(tr);
+        if (tr2) tr2.appendChild(document.createElement("td"));
+        table.appendChild(item);
       });
-      body.querySelectorAll("textarea").forEach(grow);
+      table.querySelectorAll("textarea").forEach(grow);
       if (focus) {
-        var last = body.lastElementChild;
+        var last = table.lastElementChild;
         if (last) last.querySelector("textarea, input").focus();
       }
     }
@@ -372,10 +394,21 @@
     if (!rows.length) rows.push(new Array(n).fill(""));
     render();
     save();
-    // Inputs inside hidden tabs have no height until shown: size them when they appear.
-    new IntersectionObserver(function (entries) {
-      if (entries.some(function (e) { return e.isIntersecting; })) body.querySelectorAll("textarea").forEach(grow);
-    }).observe(root);
+    // Cell heights depend on the table's width, which changes when a hidden tab
+    // is shown or the window is resized: measure again then, so a cell sized
+    // while narrow does not keep empty space below its text.
+    var lastWidth = 0;
+    var pending = false;
+    new ResizeObserver(function (entries) {
+      var w = Math.round(entries[0].contentRect.width);
+      if (!w || w === lastWidth || pending) return;
+      lastWidth = w;
+      pending = true;
+      requestAnimationFrame(function () {
+        pending = false;
+        table.querySelectorAll("textarea").forEach(grow);
+      });
+    }).observe(table);
   }
 
   function scan() {

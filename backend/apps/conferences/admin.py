@@ -61,13 +61,14 @@ COUNTRY_CHOICES = ["Nepal", "India", "──────────"] + sorted(
 
 PAPERS = RowsWidget(
     [
-        ("Paper ID", "optional", "5.5rem"),
-        ("Presenter", "Who presents", "13%"),
-        ("Authors", "if more than the presenter", "18%"),
-        ("Country", "—", "8rem", COUNTRY_CHOICES),
-        ("Title", "Paper title", ""),
+        ("Paper ID", "optional", "6rem"),
+        ("Presenter", "Who presents", "28%"),
+        ("Authors", "if more than the presenter", ""),
+        ("Country", "—", "11rem", COUNTRY_CHOICES),
+        ("Title", "Paper title", ""),  # on its own line under the others
     ],
     item="paper",
+    wide_last=True,
 )
 PANELLISTS = RowsWidget(
     [("Name", "Prof. Dr. …", "40%"), ("Affiliation", "University, country", "")],
