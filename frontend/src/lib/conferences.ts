@@ -76,7 +76,7 @@ export type Conference = {
   team?: string;
   photos?: string[];
   /** Official documents (proceedings, schedule) on the college website. */
-  materials?: { label: string; href: string }[];
+  materials?: { label: string; note: string; href: string }[];
   source: string;
 };
 
@@ -1051,12 +1051,14 @@ const BICIC_2026: Conference = {
   team: "Production team: Manish Kandel (design and layout), Pratik Mahato (IT), Shankar Bhusal and Himanshu Bharti.",
   materials: [
     {
-      label: "Program and Presentation Schedule (PDF)",
-      href: `${UPLOADS}/2026/11/BICIC-ASDAIIGC_2026_Program_and_Presentation_Schedule.pdf`,
+      label: "Conference proceedings",
+      note: "Abstracts of all 106 papers, with the committees and the full schedule.",
+      href: `${UPLOADS}/2026/11/Conference-Proceedings-2026.pdf`,
     },
     {
-      label: "Conference Proceedings (PDF)",
-      href: `${UPLOADS}/2026/11/Conference-Proceedings-2026.pdf`,
+      label: "Program and presentation schedule",
+      note: "The final programme, with rooms, session chairs and every paper's slot.",
+      href: `${UPLOADS}/2026/11/BICIC-ASDAIIGC_2026_Program_and_Presentation_Schedule.pdf`,
     },
   ],
   source:
@@ -1648,7 +1650,8 @@ const BICIC_2025: Conference = {
   photos: Array.from({ length: 16 }, (_, i) => `bicic-2025-${i + 1}.webp`),
   materials: [
     {
-      label: "Conference Proceedings (PDF)",
+      label: "Conference proceedings",
+      note: "Abstracts of all 76 papers, with the committees and the full schedule.",
       href: `${UPLOADS}/2026/04/Proceeding-1st-International-Conference.pdf`,
     },
   ],

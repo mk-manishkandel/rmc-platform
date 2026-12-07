@@ -5,11 +5,12 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  ExternalLink,
   FileText,
   MapPin,
 } from "lucide-react";
 import { Avatar, PersonCard } from "@/components/conference-bits";
-import { ButtonLink, Container } from "@/components/ui";
+import { Container } from "@/components/ui";
 import {
   CONFERENCES,
   type Session,
@@ -124,6 +125,7 @@ export default async function ConferencePage({ params }: Props) {
 
   const toc = [
     ["overview", "Overview"],
+    conf.materials && ["documents", "Proceedings"],
     ["speakers", conf.plenaryTitle],
     conf.program && ["programme", "Programme"],
     conf.sessions && ["sessions", "Technical sessions"],
@@ -161,20 +163,6 @@ export default async function ConferencePage({ params }: Props) {
               {conf.venue}
             </span>
           </p>
-          {conf.materials && (
-            <div className="mt-6 flex flex-wrap gap-3">
-              {conf.materials.map((m) => (
-                <ButtonLink
-                  key={m.href}
-                  href={m.href}
-                  variant="secondary"
-                  external
-                >
-                  <FileText className="size-4" aria-hidden /> {m.label}
-                </ButtonLink>
-              ))}
-            </div>
-          )}
           <dl className="mt-10 grid grid-cols-2 border-t border-slate-200 pt-6 sm:grid-cols-4">
             {conf.stats.map(([value, label]) => (
               <div
@@ -211,6 +199,31 @@ export default async function ConferencePage({ params }: Props) {
               </li>
             ))}
           </ul>
+          {conf.materials && (
+            <div className="mt-8 border-t border-slate-200 pt-6">
+              <p className="px-3 text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                Documents
+              </p>
+              <ul className="mt-2 space-y-0.5">
+                {conf.materials.map((m) => (
+                  <li key={m.href}>
+                    <a
+                      href={m.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-start gap-2 rounded-md px-3 py-1.5 text-sm text-slate-600 hover:bg-slate-100 hover:text-slate-900"
+                    >
+                      <FileText
+                        className="mt-0.5 size-4 shrink-0 text-brand-600"
+                        aria-hidden
+                      />
+                      {m.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </nav>
 
         <div className="min-w-0 space-y-14">
@@ -265,6 +278,46 @@ export default async function ConferencePage({ params }: Props) {
               </div>
             )}
           </Section>
+
+          {conf.materials && (
+            <Section id="documents" title="Proceedings and documents">
+              <ul className="grid gap-4 sm:grid-cols-2">
+                {conf.materials.map((m) => (
+                  <li key={m.href}>
+                    <a
+                      href={m.href}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="group flex h-full gap-4 rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-brand-300 hover:bg-brand-50/40"
+                    >
+                      <span className="flex h-14 w-11 shrink-0 flex-col items-center justify-center rounded-md bg-brand-700 text-white shadow-sm">
+                        <FileText className="size-5" aria-hidden />
+                        <span className="mt-0.5 text-[10px] font-semibold tracking-wide">
+                          PDF
+                        </span>
+                      </span>
+                      <span className="min-w-0">
+                        <span className="block font-semibold text-slate-900 group-hover:text-brand-800">
+                          {m.label}
+                        </span>
+                        <span className="mt-1 block text-sm text-slate-600">
+                          {m.note}
+                        </span>
+                        <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
+                          Open PDF{" "}
+                          <ExternalLink className="size-3.5" aria-hidden />
+                          <span className="sr-only">(opens in a new tab)</span>
+                        </span>
+                      </span>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-3 text-xs text-slate-500">
+                Published on the Boston International College website.
+              </p>
+            </Section>
+          )}
 
           <Section id="speakers" title={conf.plenaryTitle}>
             {conf.guests && (
