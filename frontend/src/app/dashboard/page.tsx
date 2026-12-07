@@ -2,7 +2,14 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { ArrowRight, FilePlus2, Inbox, Settings } from "lucide-react";
+import {
+  ArrowRight,
+  CalendarDays,
+  FilePlus2,
+  Inbox,
+  Megaphone,
+  Settings,
+} from "lucide-react";
 import { NEXT_STEP, StatusBadge } from "@/components/submissions/status";
 import { Alert, ButtonLink, Container } from "@/components/ui";
 import { api, goToLogin } from "@/lib/client";
@@ -12,7 +19,63 @@ import {
   REG_TONE,
   type RegistrationSummary,
 } from "@/lib/registrations";
-import type { SubmissionSummary } from "@/lib/types";
+import type { ConferenceSummary } from "@/lib/conferences";
+import type { Journal, JournalDetail, SubmissionSummary } from "@/lib/types";
+
+/** Something the user can take part in now: a journal call or a conference. */
+type Opening = {
+  key: string;
+  kind: "Call for papers" | "Conference";
+  title: string;
+  where: string;
+  when: string;
+  href: string;
+  action: string;
+};
+
+async function loadOpenings(): Promise<Opening[]> {
+  const [js, cs] = await Promise.all([
+    api<Journal[]>("GET", "/journals/"),
+    api<ConferenceSummary[]>("GET", "/conferences/"),
+  ]);
+  const details = js.ok
+    ? await Promise.all(
+        js.data.map((j) => api<JournalDetail>("GET", `/journals/${j.slug}/`)),
+      )
+    : [];
+  const calls: Opening[] = details.flatMap((d) =>
+    d.ok
+      ? d.data.open_calls
+          .filter((c) => c.is_accepting_submissions)
+          .map((c) => ({
+            key: `call-${d.data.slug}-${c.slug}`,
+            kind: "Call for papers" as const,
+            title: c.theme || c.title,
+            where: d.data.short_name || d.data.name,
+            when: c.cfp_closes_at
+              ? `Deadline ${formatDate(c.cfp_closes_at)}`
+              : "Open now",
+            href: `/submit?journal=${d.data.slug}&call=${c.slug}`,
+            action: "Submit a paper",
+          }))
+      : [],
+  );
+  const confs: Opening[] = cs.ok
+    ? cs.data
+        .filter((c) => c.upcoming && c.registrationOpen)
+        .reverse()
+        .map((c) => ({
+          key: `conf-${c.slug}`,
+          kind: "Conference" as const,
+          title: c.name,
+          where: c.short,
+          when: c.dates.replace(/ \(.*\)$/, ""),
+          href: `/conferences/${c.slug}/register`,
+          action: "Register / submit abstract",
+        }))
+    : [];
+  return [...confs, ...calls];
+}
 
 type Me = {
   given_name: string;
@@ -26,6 +89,7 @@ export default function DashboardPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [subs, setSubs] = useState<SubmissionSummary[] | null>(null);
   const [regs, setRegs] = useState<RegistrationSummary[]>([]);
+  const [openings, setOpenings] = useState<Opening[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
@@ -36,6 +100,7 @@ export default function DashboardPage() {
         api<RegistrationSummary[]>("GET", "/registrations/"),
       ]);
       if (r.ok) setRegs(r.data);
+      loadOpenings().then(setOpenings);
       if (!m.ok && (m.status === 401 || m.status === 403)) return goToLogin();
       if (m.ok) setMe(m.data);
       if (s.ok) setSubs(s.data);
@@ -55,6 +120,9 @@ export default function DashboardPage() {
     ...(subs ?? []).filter((s) => s.status !== "draft" && NEXT_STEP[s.status]),
     ...(latestDraft ? [latestDraft] : []),
   ];
+
+  const registered = new Set(regs.map((r) => `conf-${r.conferenceSlug}`));
+  const open = openings.filter((o) => !registered.has(o.key));
 
   return (
     <Container className="py-10">
@@ -108,6 +176,41 @@ export default function DashboardPage() {
               </Link>
             ))}
         </div>
+      )}
+
+      {open.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-semibold text-slate-900">Open now</h2>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            {open.map((o) => (
+              <Link
+                key={o.key}
+                href={o.href}
+                className="group flex flex-col rounded-xl border border-slate-200 p-5 transition-colors hover:border-brand-300 hover:bg-brand-50/30"
+              >
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold tracking-wide text-emerald-700 uppercase">
+                  {o.kind === "Conference" ? (
+                    <CalendarDays className="size-3.5" aria-hidden />
+                  ) : (
+                    <Megaphone className="size-3.5" aria-hidden />
+                  )}
+                  {o.kind} · {o.where}
+                </span>
+                <span className="mt-2 font-medium text-slate-900 group-hover:text-brand-800">
+                  {o.title}
+                </span>
+                <span className="mt-1 text-sm text-slate-600">{o.when}</span>
+                <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-medium text-brand-700">
+                  {o.action}
+                  <ArrowRight
+                    className="size-4 transition-transform group-hover:translate-x-0.5"
+                    aria-hidden
+                  />
+                </span>
+              </Link>
+            ))}
+          </div>
+        </section>
       )}
 
       {regs.length > 0 && (

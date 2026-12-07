@@ -44,6 +44,9 @@ export default async function HomePage() {
       : Promise.resolve([] as EditionSummary[]),
     api.conferences().catch(() => []),
   ]);
+  // The soonest upcoming conference, or else the latest one held (the list is newest first).
+  const nextConference =
+    conferences.filter((c) => c.upcoming).at(-1) ?? conferences[0];
 
   const calls = details.flatMap((j) =>
     j.open_calls.map((call) => ({ journal: j, call })),
@@ -194,7 +197,7 @@ export default async function HomePage() {
         </section>
       )}
 
-      {/* Conferences: the latest one, with a link to the rest */}
+      {/* Conferences: the next one (or the latest), with a link to the rest */}
       <section
         aria-labelledby="conf-heading"
         className="border-t border-slate-200"
@@ -220,7 +223,7 @@ export default async function HomePage() {
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
-          {conferences[0] && <ConferenceCard conf={conferences[0]} />}
+          {nextConference && <ConferenceCard conf={nextConference} />}
         </Container>
       </section>
 

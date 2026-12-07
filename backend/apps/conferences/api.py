@@ -4,6 +4,7 @@ from pathlib import Path
 
 from django.db.models import Count
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -33,6 +34,9 @@ def summary(c: Conference) -> dict:
         "venue": c.venue,
         "stats": [[s.value, s.label] for s in c.stats.all()],
         "hasSessions": c.n_sessions > 0,
+        # Not yet held (Nepal time); upcoming ones are listed apart from the archive.
+        "upcoming": c.start_date >= timezone.localdate(),
+        "registrationOpen": c.registration_open,
     }
 
 
@@ -84,7 +88,6 @@ def detail(c: Conference) -> dict:
             {"label": d.label, "note": d.note, "href": d.href} for d in c.documents.all()
         ],
         "source": c.source,
-        "registrationOpen": c.registration_open,
     }
     return data
 

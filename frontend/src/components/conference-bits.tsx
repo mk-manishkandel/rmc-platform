@@ -84,7 +84,19 @@ export function ConferenceCard({ conf }: { conf: ConferenceSummary }) {
         </p>
       </div>
       <div className="min-w-0">
-        <p className="text-sm font-medium text-brand-700">{conf.edition}</p>
+        <p className="flex flex-wrap items-center gap-2 text-sm font-medium text-brand-700">
+          {conf.edition}
+          {conf.upcoming && (
+            <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800 ring-1 ring-amber-200">
+              Upcoming
+            </span>
+          )}
+          {conf.registrationOpen && (
+            <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200">
+              Registration open
+            </span>
+          )}
+        </p>
         <h3 className="mt-1 font-serif text-xl font-semibold text-slate-900 group-hover:text-brand-800">
           {conf.name}
         </h3>
@@ -110,9 +122,13 @@ export function ConferenceCard({ conf }: { conf: ConferenceSummary }) {
           ))}
         </dl>
         <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
-          {conf.hasSessions
-            ? "Programme, speakers and committees"
-            : "Speakers and highlights"}{" "}
+          {conf.upcoming
+            ? conf.registrationOpen
+              ? "Details and registration"
+              : "Details"
+            : conf.hasSessions
+              ? "Programme, speakers and committees"
+              : "Speakers and highlights"}{" "}
           <ArrowRight
             className="size-4 transition-transform group-hover:translate-x-0.5"
             aria-hidden

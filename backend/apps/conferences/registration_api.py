@@ -197,6 +197,7 @@ class MyRegistrations(APIView):
                     "status": r.status,
                     "statusLabel": r.get_status_display(),
                     "conference": r.conference.short,
+                    "conferenceSlug": r.conference.slug,
                     "category": r.category.name,
                     "title": r.title,
                     "createdAt": r.created_at,

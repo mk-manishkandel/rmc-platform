@@ -60,6 +60,10 @@ export type ConferenceSummary = {
   stats: [value: string, label: string][];
   /** Has a programme of paper sessions (shown as "Programme, speakers and committees"). */
   hasSessions: boolean;
+  /** Not held yet (the API decides, in Nepal time). */
+  upcoming: boolean;
+  /** Participants can register (and submit an abstract) online. */
+  registrationOpen: boolean;
 };
 
 export type Conference = ConferenceSummary & {
@@ -80,8 +84,6 @@ export type Conference = ConferenceSummary & {
   /** Official documents (proceedings, schedule) on the college website. */
   materials?: { label: string; note: string; href: string }[];
   source: string;
-  /** Participants can register (and submit an abstract) online. */
-  registrationOpen?: boolean;
 };
 
 export const photoUrl = (file: string) => `/api/media/conferences/${file}`;

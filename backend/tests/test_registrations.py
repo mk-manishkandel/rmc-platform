@@ -234,3 +234,21 @@ def test_admin_status_change_emails(admin_client, api, conf):
     assert page.status_code == 200 and b"Asha Rai | Asha Rai and Ram Thapa | Nepal" in page.content
     assert admin_client.get("/admin/conferences/paymentmethod/").status_code == 200
     assert admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/").status_code == 200
+
+
+def test_upcoming_flag(client, conf):
+    old = Conference.objects.create(
+        status=Conference.Status.PUBLISHED,
+        slug="bicic-2001",
+        edition="1st",
+        name="Old",
+        short="BICIC 2001",
+        start_date=date(2001, 1, 1),
+        dates="1 Jan 2001",
+        venue="BIC",
+        theme="T",
+        summary="S",
+    )
+    rows = {c["slug"]: c for c in client.get("/api/v1/conferences/").json()}
+    assert rows[conf.slug]["upcoming"] and rows[conf.slug]["registrationOpen"]
+    assert not rows[old.slug]["upcoming"] and not rows[old.slug]["registrationOpen"]

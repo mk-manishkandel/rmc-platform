@@ -96,6 +96,7 @@ export type RegistrationSummary = {
   status: RegStatus;
   statusLabel: string;
   conference: string;
+  conferenceSlug: string;
   category: string;
   title: string;
   createdAt: string;
