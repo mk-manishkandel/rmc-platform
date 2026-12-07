@@ -453,15 +453,22 @@ class Registration(TimeStampedModel):
     author_list = models.JSONField(
         default=list,
         blank=True,
-        help_text="Each author: name, affiliation, email, phone, presenter (true for one).",
+        help_text="Each author: name, affiliation, email, phone, presenter (true for one), "
+        "attending (the presenter always attends).",
     )
     keywords = models.CharField(max_length=300, blank=True)
     abstract = models.TextField(blank=True)
     full_paper = models.FileField(upload_to=private_upload, blank=True, max_length=255)
     full_paper_name = models.CharField(max_length=255, blank=True)
 
-    # Payment
-    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    # Payment: the fee is per person, for each attending author of a paper.
+    fee_each = models.DecimalField("Fee per person", max_digits=10, decimal_places=2, default=0)
+    attendees = models.PositiveSmallIntegerField(
+        default=1, help_text="People attending on this registration (the fee is for each)."
+    )
+    amount = models.DecimalField(
+        "Total", max_digits=10, decimal_places=2, default=0, help_text="Fee per person × attendees."
+    )
     currency = models.CharField(max_length=10, default="NPR")
     payment_method = models.ForeignKey(
         PaymentMethod, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
@@ -496,12 +503,31 @@ class Registration(TimeStampedModel):
 
     @property
     def price(self) -> str:
-        n = int(self.amount) if self.amount == int(self.amount) else self.amount
-        return f"{self.currency} {n:,}" if self.amount else "Free"
+        return self.money(self.amount) if self.amount else "Free"
 
     @property
     def presents(self) -> bool:
         return self.category.presents_paper
+
+    def money(self, value) -> str:
+        n = int(value) if value == int(value) else value
+        return f"{self.currency} {n:,}"
+
+    @property
+    def price_detail(self) -> str:
+        """e.g. "NPR 4,000 (2 people × NPR 2,000)"."""
+        if self.attendees > 1 and self.fee_each:
+            return f"{self.price} ({self.attendees} people × {self.money(self.fee_each)})"
+        return self.price
+
+    @property
+    def attending_authors(self) -> list[dict]:
+        return [a for a in self.author_list if a.get("presenter") or a.get("attending")]
+
+    def recalculate(self) -> None:
+        """Count the attendees and work out the total from the fee per person."""
+        self.attendees = max(1, len(self.attending_authors)) if self.presents else 1
+        self.amount = self.fee_each * self.attendees
 
     def has_other_active(self) -> bool:
         """Whether the same person has another registration (not withdrawn) for the conference."""
@@ -513,13 +539,17 @@ class Registration(TimeStampedModel):
         )
 
     def set_authors(self, people: list[dict]) -> None:
-        """Store the authors and keep the presenter and author-line text in step."""
+        """Store the authors and keep the presenter, author line and total in step."""
+        for p in people:
+            p["attending"] = bool(p.get("presenter") or p.get("attending"))
         self.author_list = people
         names = [p["name"] for p in people]
         self.presenter = next((p["name"] for p in people if p.get("presenter")), "")
         self.authors = (
             (", ".join(names[:-1]) + " and " + names[-1]) if len(names) > 1 else "".join(names)
         )
+        if self.category_id:
+            self.recalculate()
 
     def session_line(self) -> str:
         """The line to paste into a session's papers: ID | Presenter | Authors | Country | Title."""

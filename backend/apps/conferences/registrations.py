@@ -37,7 +37,8 @@ def next_reference(reg: Registration) -> str:
 def create(reg: Registration) -> Registration:
     """Save a new registration made by a participant."""
     cat = reg.category
-    reg.amount, reg.currency = cat.amount, cat.currency
+    reg.fee_each, reg.currency = cat.amount, cat.currency
+    reg.recalculate()
     reg.status = S.REVIEW if cat.presents_paper else after_acceptance(reg)
     if reg.status == S.CONFIRMED:
         reg.confirmed_at = timezone.now()
@@ -89,7 +90,7 @@ MESSAGES = {
     S.PAYMENT_DUE: (
         "Abstract accepted: please pay the registration fee",
         "Congratulations! Your abstract for {conf} has been accepted.\n\n"
-        "Please pay the registration fee of {price} and upload your receipt from your "
+        "Please pay the registration fee of {price_detail} and upload your receipt from your "
         "dashboard to confirm your place.",
     ),
     "payment_failed": (
@@ -121,7 +122,7 @@ def _next_step(reg: Registration) -> str:
         return "The committee will review your abstract and email you the decision."
     if reg.status == S.PAYMENT_DUE:
         return (
-            f"Please pay the registration fee of {reg.price} and upload your receipt "
+            f"Please pay the registration fee of {reg.price_detail} and upload your receipt "
             "from your dashboard."
         )
     return "Your registration is confirmed."
@@ -131,7 +132,12 @@ def notify_participant(reg: Registration, event: str) -> None:
     if event not in MESSAGES:
         return
     subject, text = MESSAGES[event]
-    body = text.format(conf=reg.conference.short, price=reg.price, next=_next_step(reg))
+    body = text.format(
+        conf=reg.conference.short,
+        price=reg.price,
+        price_detail=reg.price_detail,
+        next=_next_step(reg),
+    )
     name = reg.user.full_name or "participant"
     lines = [f"Dear {name},", "", body]
     if reg.note.strip() and event != "received":
@@ -165,7 +171,7 @@ def notify_committee(reg: Registration, what: str) -> None:
         f"{what} for {reg.conference.short}\n\n"
         f"Reference: {reg.reference}\n"
         f"Name: {reg.user.get_full_name() or reg.user.email} <{reg.user.email}>\n"
-        f"Category: {reg.category.name} ({reg.price})\n"
+        f"Category: {reg.category.name} ({reg.price_detail})\n"
         + (f"Title: {reg.title}\n" if reg.title else "")
         + f"\nOpen in the admin: {admin}\n"
     )

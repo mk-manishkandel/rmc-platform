@@ -17,6 +17,8 @@ export type Fee = {
   currency: string;
   price: string;
   presentsPaper: boolean;
+  /** Paper registrations: charged for each attending author. */
+  perPerson: boolean;
 };
 
 export type PaymentMethod = {
@@ -33,6 +35,8 @@ export type Author = {
   email: string;
   phone: string;
   presenter: boolean;
+  /** Coming to the conference (the fee is per person). The presenter always is. */
+  attending?: boolean;
   /** Client-side row key only. */
   uid?: string;
 };
@@ -70,6 +74,12 @@ export type Registration = {
   };
   category: Fee;
   price: string;
+  /** e.g. "NPR 4,000 (2 people × NPR 2,000)". */
+  priceDetail: string;
+  priceEach: string;
+  feeEach: string;
+  currency: string;
+  attendees: number;
   presentsPaper: boolean;
   phone: string;
   affiliation: string;
@@ -98,6 +108,7 @@ export type Registration = {
   /** Set once confirmed: add the conference to a calendar. */
   calendar: { google: string; outlook: string; ics: string } | null;
   canEdit: boolean;
+  canChangeAttendance: boolean;
   canPay: boolean;
   canUploadPaper: boolean;
   canWithdraw: boolean;
@@ -135,3 +146,11 @@ export const REG_NEXT: Partial<Record<RegStatus, string>> = {
 
 export const wordCount = (s: string) =>
   s.trim() ? s.trim().split(/\s+/).length : 0;
+
+export const isAttending = (a: Author) => a.presenter || !!a.attending;
+
+/** "NPR 4,000" from an amount and currency, as the server writes prices. */
+export function money(amount: number, currency: string) {
+  if (!amount) return "Free";
+  return `${currency} ${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}

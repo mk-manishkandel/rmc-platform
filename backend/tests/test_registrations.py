@@ -272,6 +272,7 @@ def test_author_list_checks(api, conf):
         "email": "ram@example.com",
         "phone": "",
         "presenter": False,
+        "attending": False,
     }
     url = f"/api/v1/registrations/{reg['id']}/"
 
@@ -401,3 +402,43 @@ def test_upcoming_until_the_last_day(client, conf):
     conf.save()
     rows = {c["slug"]: c for c in client.get("/api/v1/conferences/").json()}
     assert rows[conf.slug]["upcoming"]
+
+
+def test_fee_is_for_each_attending_author(
+    api, conf, admin_client, django_capture_on_commit_callbacks
+):
+    people = [
+        {"name": "Asha Rai", "affiliation": "BIC", "email": "p@example.com",
+         "phone": "+9779812345678", "presenter": True, "attending": False},
+        {"name": "Ram Thapa", "affiliation": "TU", "email": "ram@example.com", "attending": True},
+        {"name": "Gita Rai", "affiliation": "KU", "email": "gita@example.com"},
+    ]  # fmt: skip
+    reg = register(api, conf, authorList=people).json()
+    # The presenter always attends; Ram attends; Gita is in the proceedings only.
+    assert [a["attending"] for a in reg["authorList"]] == [True, True, False]
+    assert reg["attendees"] == 2 and reg["amount"] == "4000.00"
+    assert reg["priceDetail"] == "NPR 4,000 (2 people × NPR 2,000)"
+    assert reg["canChangeAttendance"]
+
+    url = f"/api/v1/registrations/{reg['id']}/attendance/"
+    r = api.post(url, {"attending": [False, False, True]}, content_type="application/json")
+    assert r.json()["attendees"] == 2 and r.json()["amount"] == "4000.00"
+    assert [a["attending"] for a in r.json()["authorList"]] == [True, False, True]
+    r = api.post(url, {"attending": [True]}, content_type="application/json")
+    assert r.status_code == 400
+
+    obj = Registration.objects.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        from apps.conferences import registrations as flow
+
+        flow.set_status(obj, S.PAYMENT_DUE)
+    assert "NPR 4,000 (2 people × NPR 2,000)" in mail.outbox[-1].body
+    r = api.post(url, {"attending": [True, True, True]}, content_type="application/json")
+    assert r.json()["amount"] == "6000.00"
+
+    # Once the receipt is sent, it is fixed.
+    Registration.objects.update(status=S.PAYMENT_REVIEW)
+    r = api.post(url, {"attending": [True, False, False]}, content_type="application/json")
+    assert r.status_code == 403
+    r = admin_client.get(f"/admin/conferences/registration/{obj.pk}/change/")
+    assert "3 attending" in r.content.decode()

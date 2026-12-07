@@ -21,6 +21,11 @@ urlpatterns = [
     path("registrations/<int:pk>/payment/", reg.PaymentView.as_view(), name="registration-payment"),
     path("registrations/<int:pk>/paper/", reg.PaperView.as_view(), name="registration-paper"),
     path(
+        "registrations/<int:pk>/attendance/",
+        reg.AttendanceView.as_view(),
+        name="registration-attendance",
+    ),
+    path(
         "registrations/<int:pk>/withdraw/", reg.WithdrawView.as_view(), name="registration-withdraw"
     ),
     path(

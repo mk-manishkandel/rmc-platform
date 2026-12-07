@@ -25,6 +25,8 @@ from .models import Conference, FeeCategory, PaymentMethod, Registration, lines
 
 S = Registration.Status
 EDITABLE = {S.REVIEW, S.REVISION}
+# Who attends (and so the total) can change until the receipt is sent.
+ATTENDANCE_STATUSES = {S.REVIEW, S.REVISION, S.PAYMENT_DUE}
 PAPER_STATUSES = {S.PAYMENT_DUE, S.PAYMENT_REVIEW, S.CONFIRMED}
 
 
@@ -58,6 +60,8 @@ def fee_data(f: FeeCategory) -> dict:
         "currency": f.currency,
         "price": f.price,
         "presentsPaper": f.presents_paper,
+        # Paper registrations: the fee is charged for each attending author.
+        "perPerson": f.presents_paper,
     }
 
 
@@ -105,6 +109,7 @@ class AuthorInput(serializers.Serializer):
     email = serializers.CharField(max_length=254, allow_blank=True)
     phone = serializers.CharField(max_length=40, required=False, allow_blank=True)
     presenter = serializers.BooleanField(required=False, default=False)
+    attending = serializers.BooleanField(required=False, default=False)
 
 
 class RegistrationInput(serializers.Serializer):
@@ -176,6 +181,7 @@ def clean_authors(people: list[dict]) -> list[dict]:
             "email": p["email"].lower(),
             "phone": p.get("phone", ""),
             "presenter": bool(p.get("presenter")),
+            "attending": bool(p.get("presenter") or p.get("attending")),
         }
         for p in people
     ]
@@ -224,7 +230,11 @@ def registration_data(reg: Registration) -> dict:
         },
         "category": fee_data(cat),
         "price": reg.price,
+        "priceDetail": reg.price_detail,
         "amount": str(reg.amount),
+        "feeEach": str(reg.fee_each),
+        "priceEach": reg.money(reg.fee_each) if reg.fee_each else "Free",
+        "attendees": reg.attendees,
         "currency": reg.currency,
         "presentsPaper": cat.presents_paper,
         **{f: getattr(reg, f) for f in PERSON_FIELDS + PAPER_FIELDS},
@@ -248,6 +258,7 @@ def registration_data(reg: Registration) -> dict:
         },
         "calendar": calendar.links(reg) if reg.status == S.CONFIRMED else None,
         "canEdit": reg.status in EDITABLE,
+        "canChangeAttendance": reg.presents and reg.status in ATTENDANCE_STATUSES,
         "canPay": reg.status == S.PAYMENT_DUE and bool(methods),
         "canUploadPaper": c.full_paper and reg.presents and reg.status in PAPER_STATUSES,
         "canWithdraw": reg.status not in {S.WITHDRAWN, S.REJECTED, S.CONFIRMED},
@@ -341,6 +352,25 @@ class RegistrationDetail(MyRegistrationMixin, APIView):
         reg.save()
         if resubmitted:
             flow.notify_committee(reg, "Revised abstract")
+        return Response(registration_data(reg))
+
+
+class AttendanceView(MyRegistrationMixin, APIView):
+    """Tick which authors attend; the total follows. Until the receipt is sent."""
+
+    def post(self, request, pk):
+        reg = self.get_reg(request, pk)
+        if not reg.presents or reg.status not in ATTENDANCE_STATUSES:
+            raise PermissionDenied("Attendance can no longer be changed.")
+        attending = request.data.get("attending")
+        if not isinstance(attending, list) or len(attending) != len(reg.author_list):
+            raise ValidationError({"attending": ["Say for each author whether they attend."]})
+        people = [
+            {**a, "attending": bool(a.get("presenter") or flag)}
+            for a, flag in zip(reg.author_list, attending, strict=True)
+        ]
+        reg.set_authors(people)
+        reg.save()
         return Response(registration_data(reg))
 
 

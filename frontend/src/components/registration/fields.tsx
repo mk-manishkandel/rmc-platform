@@ -6,7 +6,7 @@ import { CountrySelect } from "@/components/country-select";
 import { PhoneInput } from "@/components/phone-input";
 import { Field } from "@/components/ui";
 import { cn } from "@/lib/format";
-import { type Author, wordCount } from "@/lib/registrations";
+import { type Author, isAttending, wordCount } from "@/lib/registrations";
 
 export type RegForm = {
   phone: string;
@@ -35,6 +35,7 @@ export const EMPTY_AUTHOR: Author = {
   email: "",
   phone: "",
   presenter: false,
+  attending: false,
 };
 
 export const EMPTY_FORM: RegForm = {
@@ -45,7 +46,9 @@ export const EMPTY_FORM: RegForm = {
   mode: "in_person",
   track: "",
   title: "",
-  authorList: [{ ...EMPTY_AUTHOR, presenter: true, uid: "a0" }],
+  authorList: [
+    { ...EMPTY_AUTHOR, presenter: true, attending: true, uid: "a0" },
+  ],
   keywords: "",
   abstract: "",
 };
@@ -120,6 +123,7 @@ export function RegFields({
   topics,
   abstractWords,
   personal = true,
+  priceEach,
 }: {
   value: RegForm;
   onChange: (v: RegForm) => void;
@@ -128,6 +132,8 @@ export function RegFields({
   topics: string[];
   abstractWords: number;
   personal?: boolean;
+  /** The fee per person, for the note on attending authors. */
+  priceEach?: string;
 }) {
   const set = (k: TextKey) => (v: string) => onChange({ ...value, [k]: v });
   const ev = (k: TextKey) => ({
@@ -236,6 +242,7 @@ export function RegFields({
             value={value.authorList}
             onChange={(authorList) => onChange({ ...value, authorList })}
             errors={errors.authorList}
+            priceEach={priceEach}
           />
           <Field
             label="Keywords"
@@ -272,15 +279,24 @@ function AuthorsEditor({
   value,
   onChange,
   errors,
+  priceEach,
 }: {
   value: Author[];
   onChange: (v: Author[]) => void;
   errors?: string[];
+  priceEach?: string;
 }) {
   const update = (i: number, patch: Partial<Author>) =>
     onChange(value.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   const choosePresenter = (i: number) =>
-    onChange(value.map((a, j) => ({ ...a, presenter: j === i })));
+    onChange(
+      value.map((a, j) => ({
+        ...a,
+        presenter: j === i,
+        // The old presenter stays ticked as attending; untick them if they are not coming.
+        attending: j === i || isAttending(a),
+      })),
+    );
   const move = (i: number, d: -1 | 1) => {
     const next = [...value];
     [next[i], next[i + d]] = [next[i + d], next[i]];
@@ -289,7 +305,7 @@ function AuthorsEditor({
   const remove = (i: number) => {
     const next = value.filter((_, j) => j !== i);
     if (value[i].presenter && next[0])
-      next[0] = { ...next[0], presenter: true };
+      next[0] = { ...next[0], presenter: true, attending: true };
     onChange(next);
   };
 
@@ -300,8 +316,16 @@ function AuthorsEditor({
       </span>
       <p className="mt-0.5 text-xs text-slate-500">
         In the order they appear on the paper. Choose who presents; the
-        presenter&apos;s phone is required.
+        presenter&apos;s phone is required. Every author&apos;s details are
+        needed for the proceedings.
       </p>
+      <div className="mt-3 rounded-md bg-amber-50 p-3 text-sm text-amber-900 ring-1 ring-amber-200">
+        <strong>The registration fee is per person.</strong> Tick{" "}
+        <em>Attending</em> for each co-author who will come to the conference:
+        the fee{priceEach ? ` (${priceEach})` : ""} is charged for the presenter
+        and for each attending co-author. Authors who are not attending are
+        listed in the proceedings only.
+      </div>
       <ol className="mt-3 space-y-3">
         {value.map((a, i) => (
           <li
@@ -327,6 +351,24 @@ function AuthorsEditor({
                     className="accent-brand-700"
                   />
                   Presenter
+                </label>
+                <label
+                  className={cn(
+                    "mr-2 inline-flex items-center gap-1.5 text-sm text-slate-700",
+                    a.presenter ? "cursor-not-allowed" : "cursor-pointer",
+                  )}
+                  title={
+                    a.presenter ? "The presenter always attends" : undefined
+                  }
+                >
+                  <input
+                    type="checkbox"
+                    checked={isAttending(a)}
+                    disabled={a.presenter}
+                    onChange={(e) => update(i, { attending: e.target.checked })}
+                    className="accent-brand-700"
+                  />
+                  Attending
                 </label>
                 <IconBtn
                   label="Move up"

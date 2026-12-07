@@ -12,7 +12,12 @@ import {
 import { Alert, Button, ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/client";
 import { cn, formatDate } from "@/lib/format";
-import type { Registration, RegistrationInfo } from "@/lib/registrations";
+import {
+  isAttending,
+  money,
+  type Registration,
+  type RegistrationInfo,
+} from "@/lib/registrations";
 
 type Me = {
   full_name: string;
@@ -60,6 +65,7 @@ export function RegisterForm({ slug }: { slug: string }) {
               email: m.data.email || "",
               phone: m.data.phone || "",
               presenter: true,
+              attending: true,
               uid: "a0",
             },
           ],
@@ -81,6 +87,11 @@ export function RegisterForm({ slug }: { slug: string }) {
   const fee = info.fees.find((f) => f.id === category);
   const presents = !!fee?.presentsPaper;
   const blockedByDeadline = presents && info.abstractClosed;
+  const attending = presents
+    ? form.authorList.filter((a) => a.name.trim() && isAttending(a))
+    : [];
+  const people = Math.max(1, attending.length);
+  const total = fee ? money(Number(fee.amount) * people, fee.currency) : "";
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -153,7 +164,8 @@ export function RegisterForm({ slug }: { slug: string }) {
               </legend>
               <p className="mt-1 text-sm text-slate-600">
                 Presenters submit an abstract first; you pay once it is
-                accepted.
+                accepted. The fee is per person: for a paper, it is charged for
+                the presenter and each co-author who attends.
                 {info.abstractDeadline &&
                   ` Abstracts close on ${formatDate(info.abstractDeadline)}.`}
               </p>
@@ -194,6 +206,11 @@ export function RegisterForm({ slug }: { slug: string }) {
                     <span className="mt-3 flex items-end justify-between gap-2">
                       <span className="text-xl font-semibold text-slate-900">
                         {f.price}
+                        {f.perPerson && Number(f.amount) > 0 && (
+                          <span className="block text-xs font-normal text-slate-500">
+                            per person
+                          </span>
+                        )}
                       </span>
                       <span className="text-xs text-slate-500">
                         {f.presentsPaper ? "Presenter · abstract" : "Attendee"}
@@ -237,7 +254,46 @@ export function RegisterForm({ slug }: { slug: string }) {
                     presents={presents}
                     topics={info.topics}
                     abstractWords={info.abstractWords}
+                    priceEach={fee.price}
                   />
+                  {presents && (
+                    <section
+                      aria-label="Who is attending and the fee"
+                      className="rounded-xl border border-slate-200 bg-slate-50 p-5"
+                    >
+                      <h2 className="font-semibold text-slate-900">
+                        Attending the conference
+                      </h2>
+                      <ul className="mt-2 space-y-1 text-sm text-slate-700">
+                        {attending.map((a) => (
+                          <li key={a.uid} className="flex items-center gap-2">
+                            <Check
+                              className="size-4 text-emerald-600"
+                              aria-hidden
+                            />
+                            {a.name}
+                            {a.presenter && (
+                              <span className="text-xs text-slate-500">
+                                (presenter)
+                              </span>
+                            )}
+                          </li>
+                        ))}
+                      </ul>
+                      <p className="mt-3 text-sm text-slate-700">
+                        Registration fee:{" "}
+                        <strong className="text-slate-900">
+                          {people} {people === 1 ? "person" : "people"} ×{" "}
+                          {fee.price} = {total}
+                        </strong>
+                      </p>
+                      <p className="mt-1 text-xs text-slate-500">
+                        You pay this after your abstract is accepted. Change who
+                        attends with the <em>Attending</em> ticks above; you can
+                        also change it later, until you pay.
+                      </p>
+                    </section>
+                  )}
                   <div className="flex flex-wrap items-center justify-between gap-4 border-t border-slate-200 pt-6">
                     <p className="text-sm text-slate-600">
                       {presents

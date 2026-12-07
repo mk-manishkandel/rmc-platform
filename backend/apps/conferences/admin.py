@@ -384,6 +384,7 @@ class RegistrationAdmin(ModelAdmin):
         "paper_link",
         "session_line",
         "authors_table",
+        "price_breakdown",
         "created_at",
     ]
     fieldsets = (
@@ -434,6 +435,7 @@ class RegistrationAdmin(ModelAdmin):
             {
                 "classes": ["tab"],
                 "fields": (
+                    ("price_breakdown", "amount"),
                     ("payment_method", "transaction_id"),
                     "receipt_link",
                     ("paid_at", "confirmed_at"),
@@ -460,7 +462,18 @@ class RegistrationAdmin(ModelAdmin):
 
     @display(description="Fee")
     def price(self, obj):
-        return obj.price
+        return obj.price_detail
+
+    @display(description="Fee")
+    def price_breakdown(self, obj):
+        who = ", ".join(a["name"] for a in obj.attending_authors) if obj.presents else ""
+        return format_html(
+            "{} per person × {} attending = <b>{}</b>{}",
+            obj.money(obj.fee_each),
+            obj.attendees,
+            obj.price,
+            format_html("<div style='font-size:12px;color:#64748b'>{}</div>", who) if who else "",
+        )
 
     @display(description="Account")
     def participant_details(self, obj):
@@ -499,6 +512,7 @@ class RegistrationAdmin(ModelAdmin):
             "<tr><td style='padding:4px 12px 4px 0'>{}{}</td>"
             "<td style='padding:4px 12px 4px 0'>{}</td>"
             "<td style='padding:4px 12px 4px 0'><a href='mailto:{}'>{}</a></td>"
+            "<td style='padding:4px 12px 4px 0'>{}</td>"
             "<td style='padding:4px 0'>{}</td></tr>",
             (
                 (
@@ -510,13 +524,15 @@ class RegistrationAdmin(ModelAdmin):
                     a.get("email", ""),
                     a.get("email", ""),
                     a.get("phone", "") or "-",
+                    "Yes" if a.get("presenter") or a.get("attending") else "No",
                 )
                 for a in obj.author_list
             ),
         )
         return format_html(
             "<table style='font-size:13px'><thead><tr style='color:#64748b;text-align:left'>"
-            "<th>Name</th><th>Institution</th><th>Email</th><th>Phone</th></tr></thead>"
+            "<th>Name</th><th>Institution</th><th>Email</th><th>Phone</th><th>Attending</th>"
+            "</tr></thead>"
             "<tbody>{}</tbody></table>",
             rows,
         )

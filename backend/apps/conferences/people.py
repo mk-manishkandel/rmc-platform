@@ -1,6 +1,6 @@
 """Build a conference's people list (for badges and certificates) from what is already entered.
 
-Sources: confirmed registrations (the presenting author and co-authors, or the registrant
+Sources: confirmed registrations (the presenting author and attending co-authors, or the registrant
 for attendee categories), papers in the session programme (presenter and co-authors), guests,
 keynote speakers, session chairs and moderators, panel moderators and panellists, and
 committee members. Someone in several roles appears once, with the role whose `order` is
@@ -72,6 +72,8 @@ def candidates(c: Conference) -> list[Candidate]:
             presenter = next((a for a in reg.author_list if a.get("presenter")), None)
             presenter = presenter or reg.author_list[0]
             for a in reg.author_list:
+                if a is not presenter and not a.get("attending"):
+                    continue  # in the proceedings, but not at the conference
                 out.append(
                     Candidate(
                         name=a["name"],

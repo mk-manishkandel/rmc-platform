@@ -22,7 +22,12 @@ import { api, goToLogin } from "@/lib/client";
 import { photoUrl } from "@/lib/conferences";
 import { countryName } from "@/lib/countries";
 import { cn, formatDate } from "@/lib/format";
-import { REG_TONE, type Registration } from "@/lib/registrations";
+import {
+  isAttending,
+  money,
+  REG_TONE,
+  type Registration,
+} from "@/lib/registrations";
 
 function Card({
   title,
@@ -162,8 +167,8 @@ function PaymentForm({
   return (
     <form onSubmit={submit} className="space-y-5">
       <p className="text-sm text-slate-700">
-        Pay <strong className="text-slate-900">{reg.price}</strong> using the QR
-        below, then upload the receipt or a screenshot. Write{" "}
+        Pay <strong className="text-slate-900">{reg.priceDetail}</strong> using
+        the QR below, then upload the receipt or a screenshot. Write{" "}
         <strong>{reg.reference}</strong> in the remarks if you can.
       </p>
       {reg.methods.length > 1 && (
@@ -258,6 +263,91 @@ function PaymentForm({
         {busy ? "Sending…" : "Send payment details"}
       </Button>
     </form>
+  );
+}
+
+/** Tick which co-authors come; the fee (per person) follows. Until payment is sent. */
+function AttendanceForm({
+  reg,
+  onDone,
+}: {
+  reg: Registration;
+  onDone: (r: Registration) => void;
+}) {
+  const [ticks, setTicks] = useState(reg.authorList.map(isAttending));
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const people = ticks.filter(Boolean).length;
+  const total = money(Number(reg.feeEach) * people, reg.currency);
+  const changed = ticks.some((t, i) => t !== isAttending(reg.authorList[i]));
+
+  async function save() {
+    setBusy(true);
+    setError("");
+    const r = await api<Registration>(
+      "POST",
+      `/registrations/${reg.id}/attendance/`,
+      { attending: ticks },
+    );
+    setBusy(false);
+    if (r.ok) onDone(r.data);
+    else setError(r.error);
+  }
+
+  return (
+    <div className="text-sm">
+      <p className="text-slate-600">
+        The fee is per person: {reg.priceEach} for the presenter and for each
+        co-author who attends. You can change this until you send your payment.
+      </p>
+      <ul className="mt-3 space-y-2">
+        {reg.authorList.map((a, i) => (
+          <li key={i}>
+            <label
+              className={cn(
+                "inline-flex items-center gap-2",
+                a.presenter ? "cursor-not-allowed" : "cursor-pointer",
+              )}
+            >
+              <input
+                type="checkbox"
+                checked={ticks[i]}
+                disabled={a.presenter}
+                onChange={(e) =>
+                  setTicks(
+                    ticks.map((t, j) => (j === i ? e.target.checked : t)),
+                  )
+                }
+                className="accent-brand-700"
+              />
+              <span className="font-medium text-slate-900">{a.name}</span>
+              {a.presenter && (
+                <span className="text-xs text-slate-500">
+                  (presenter, always attends)
+                </span>
+              )}
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-3 text-slate-700">
+        Registration fee:{" "}
+        <strong className="text-slate-900">
+          {people} {people === 1 ? "person" : "people"} × {reg.priceEach} ={" "}
+          {total}
+        </strong>
+      </p>
+      {error && (
+        <p className="mt-2 text-red-600" role="alert">
+          {error}
+        </p>
+      )}
+      {changed && (
+        <Button className="mt-3" onClick={save} disabled={busy}>
+          {busy ? "Saving…" : "Save attendance"}
+        </Button>
+      )}
+    </div>
   );
 }
 
@@ -388,6 +478,7 @@ export function RegistrationView({ id }: { id: string }) {
               email: "",
               phone: "",
               presenter: true,
+              attending: true,
             },
           ],
       keywords,
@@ -515,6 +606,15 @@ export function RegistrationView({ id }: { id: string }) {
           </Card>
         )}
 
+        {reg.canChangeAttendance && !editing && (
+          <Card title="Who is attending">
+            <AttendanceForm
+              reg={reg}
+              onDone={(r) => update(r, "Attendance saved.")}
+            />
+          </Card>
+        )}
+
         {reg.canPay && (
           <Card title="Pay the registration fee" tone="action">
             <PaymentForm
@@ -565,6 +665,7 @@ export function RegistrationView({ id }: { id: string }) {
                 presents={reg.presentsPaper}
                 topics={reg.conference.topics}
                 abstractWords={reg.conference.abstractWords}
+                priceEach={reg.priceEach}
               />
               <div className="flex gap-2">
                 <Button type="submit" disabled={busy}>
@@ -586,9 +687,12 @@ export function RegistrationView({ id }: { id: string }) {
           ) : (
             <>
               <dl className="divide-y divide-slate-100">
-                <Row k="Category" v={`${reg.category.name} · ${reg.price}`} />
                 <Row
-                  k="Attending"
+                  k="Category"
+                  v={`${reg.category.name} · ${reg.priceDetail}`}
+                />
+                <Row
+                  k="Mode"
                   v={reg.mode === "online" ? "Online" : "In person"}
                 />
                 <Row
@@ -611,6 +715,20 @@ export function RegistrationView({ id }: { id: string }) {
                             {a.presenter && (
                               <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800">
                                 Presenter
+                              </span>
+                            )}
+                            {!a.presenter && (
+                              <span
+                                className={cn(
+                                  "ml-2 rounded-full px-2 py-0.5 text-xs font-medium",
+                                  isAttending(a)
+                                    ? "bg-emerald-50 text-emerald-800"
+                                    : "bg-slate-100 text-slate-600",
+                                )}
+                              >
+                                {isAttending(a)
+                                  ? "Attending"
+                                  : "Proceedings only"}
                               </span>
                             )}
                             <span className="block text-slate-600">
