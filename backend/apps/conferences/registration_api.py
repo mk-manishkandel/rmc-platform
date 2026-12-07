@@ -91,6 +91,14 @@ class RegistrationInfoView(APIView):
         )
 
 
+class AuthorInput(serializers.Serializer):
+    name = serializers.CharField(max_length=150, allow_blank=True)
+    affiliation = serializers.CharField(max_length=255, allow_blank=True)
+    email = serializers.CharField(max_length=254, allow_blank=True)
+    phone = serializers.CharField(max_length=40, required=False, allow_blank=True)
+    presenter = serializers.BooleanField(required=False, default=False)
+
+
 class RegistrationInput(serializers.Serializer):
     category = serializers.IntegerField()
     phone = serializers.CharField(max_length=40)
@@ -100,8 +108,7 @@ class RegistrationInput(serializers.Serializer):
     mode = serializers.ChoiceField(choices=Registration.Mode.choices)
     track = serializers.CharField(max_length=200, required=False, allow_blank=True)
     title = serializers.CharField(max_length=500, required=False, allow_blank=True)
-    presenter = serializers.CharField(max_length=200, required=False, allow_blank=True)
-    authors = serializers.CharField(max_length=500, required=False, allow_blank=True)
+    authorList = AuthorInput(many=True, required=False)  # noqa: N815 (the frontend's name)
     keywords = serializers.CharField(max_length=300, required=False, allow_blank=True)
     abstract = serializers.CharField(required=False, allow_blank=True)
 
@@ -112,24 +119,66 @@ class RegistrationInput(serializers.Serializer):
         return v
 
 
-PAPER_FIELDS = ["track", "title", "presenter", "authors", "keywords", "abstract"]
+PAPER_FIELDS = ["track", "title", "keywords", "abstract"]
+MAX_AUTHORS = 15
 PERSON_FIELDS = ["phone", "affiliation", "designation", "country", "mode"]
 
 
-def check_paper(data: dict, c: Conference) -> None:
+def clean_authors(people: list[dict]) -> list[dict]:
+    """Check the author list; return it tidy. Exactly one author presents."""
+    people = [{k: (v.strip() if isinstance(v, str) else v) for k, v in p.items()} for p in people]
+    people = [p for p in people if any(p.get(k) for k in ("name", "affiliation", "email", "phone"))]
+    if not people:
+        raise ValidationError({"authorList": ["Add the authors of the paper."]})
+    if len(people) > MAX_AUTHORS:
+        raise ValidationError({"authorList": [f"At most {MAX_AUTHORS} authors."]})
+    if sum(bool(p.get("presenter")) for p in people) != 1:
+        raise ValidationError({"authorList": ["Mark one author as the presenter."]})
+    email = serializers.EmailField()
+    problems = []
+    for i, p in enumerate(people, 1):
+        need = [("name", "name"), ("affiliation", "institution"), ("email", "email")]
+        if p.get("presenter"):
+            need.append(("phone", "phone"))
+        missing = [label for key, label in need if not p.get(key)]
+        if missing:
+            problems.append(f"Author {i}: enter the {', '.join(missing)}.")
+            continue
+        try:
+            email.run_validation(p["email"])
+        except serializers.ValidationError:
+            problems.append(f"Author {i}: the email address is not valid.")
+    if problems:
+        raise ValidationError({"authorList": problems})
+    return [
+        {
+            "name": p["name"],
+            "affiliation": p["affiliation"],
+            "email": p["email"].lower(),
+            "phone": p.get("phone", ""),
+            "presenter": bool(p.get("presenter")),
+        }
+        for p in people
+    ]
+
+
+def check_paper(data: dict, c: Conference) -> list[dict]:
+    """Validate the paper fields; return the cleaned author list."""
     errors = {}
-    for f, label in [
-        ("title", "the title"),
-        ("presenter", "who presents"),
-        ("abstract", "the abstract"),
-    ]:
+    for f, label in [("title", "the title"), ("abstract", "the abstract")]:
         if not (data.get(f) or "").strip():
             errors[f] = [f"Enter {label}."]
     n = word_count(data.get("abstract", ""))
     if n > c.abstract_words:
         errors["abstract"] = [f"The abstract has {n} words; the limit is {c.abstract_words}."]
+    people = []
+    try:
+        people = clean_authors(data.get("authorList") or [])
+    except ValidationError as e:
+        errors |= e.detail
     if errors:
         raise ValidationError(errors)
+    return people
 
 
 def file_url(reg: Registration, kind: str) -> str:
@@ -160,6 +209,9 @@ def registration_data(reg: Registration) -> dict:
         "currency": reg.currency,
         "presentsPaper": cat.presents_paper,
         **{f: getattr(reg, f) for f in PERSON_FIELDS + PAPER_FIELDS},
+        "presenter": reg.presenter,
+        "authors": reg.authors,
+        "authorList": reg.author_list,
         "paperId": reg.paper_id,
         "note": reg.note,
         "methods": methods,
@@ -221,10 +273,12 @@ class MyRegistrations(APIView):
         if cat.presents_paper:
             if deadline_passed(c):
                 raise ValidationError({"detail": "The deadline for abstracts has passed."})
-            check_paper(data, c)
+            people = check_paper(data, c)
         reg = Registration(conference=c, user=request.user, category=cat)
         for f in PERSON_FIELDS + (PAPER_FIELDS if cat.presents_paper else []):
             setattr(reg, f, (data.get(f) or "").strip() if f != "mode" else data[f])
+        if cat.presents_paper:
+            reg.set_authors(people)
         flow.create(reg)
         return Response(registration_data(reg), status=status.HTTP_201_CREATED)
 
@@ -257,7 +311,9 @@ class RegistrationDetail(MyRegistrationMixin, APIView):
             if f in data:
                 setattr(reg, f, data[f].strip() if isinstance(data[f], str) else data[f])
         if reg.presents:
-            check_paper({f: getattr(reg, f) for f in PAPER_FIELDS}, reg.conference)
+            current = {f: getattr(reg, f) for f in PAPER_FIELDS}
+            current["authorList"] = data.get("authorList", reg.author_list)
+            reg.set_authors(check_paper(current, reg.conference))
         resubmitted = reg.status == S.REVISION
         if resubmitted:
             reg.status = S.REVIEW

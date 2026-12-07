@@ -16,6 +16,7 @@ import type { Registration, RegistrationInfo } from "@/lib/registrations";
 
 type Me = {
   full_name: string;
+  email: string;
   phone: string;
   affiliation: string;
   country: string;
@@ -51,8 +52,16 @@ export function RegisterForm({ slug }: { slug: string }) {
           phone: m.data.phone || "",
           affiliation: m.data.affiliation || "",
           country: m.data.country || "",
-          presenter: m.data.full_name || "",
-          authors: m.data.full_name || "",
+          // The registrant is usually the first author and the presenter.
+          authorList: [
+            {
+              name: m.data.full_name || "",
+              affiliation: m.data.affiliation || "",
+              email: m.data.email || "",
+              phone: m.data.phone || "",
+              presenter: true,
+            },
+          ],
         }));
       } else setMe(null);
     })();

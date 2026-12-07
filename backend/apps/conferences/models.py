@@ -427,6 +427,11 @@ class Registration(TimeStampedModel):
     title = models.CharField(max_length=500, blank=True)
     presenter = models.CharField(max_length=200, blank=True)
     authors = models.CharField(max_length=500, blank=True, help_text="All authors, e.g. A, B and C")
+    author_list = models.JSONField(
+        default=list,
+        blank=True,
+        help_text="Each author: name, affiliation, email, phone, presenter (true for one).",
+    )
     keywords = models.CharField(max_length=300, blank=True)
     abstract = models.TextField(blank=True)
     full_paper = models.FileField(upload_to=private_upload, blank=True, max_length=255)
@@ -469,6 +474,15 @@ class Registration(TimeStampedModel):
     @property
     def presents(self) -> bool:
         return self.category.presents_paper
+
+    def set_authors(self, people: list[dict]) -> None:
+        """Store the authors and keep the presenter and author-line text in step."""
+        self.author_list = people
+        names = [p["name"] for p in people]
+        self.presenter = next((p["name"] for p in people if p.get("presenter")), "")
+        self.authors = (
+            (", ".join(names[:-1]) + " and " + names[-1]) if len(names) > 1 else "".join(names)
+        )
 
     def session_line(self) -> str:
         """The line to paste into a session's papers: ID | Presenter | Authors | Country | Title."""

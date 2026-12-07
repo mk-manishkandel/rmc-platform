@@ -1,10 +1,11 @@
 "use client";
 
 import type { ComponentProps, ReactNode } from "react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { CountrySelect } from "@/components/country-select";
 import { Field } from "@/components/ui";
 import { cn } from "@/lib/format";
-import { wordCount } from "@/lib/registrations";
+import { type Author, wordCount } from "@/lib/registrations";
 
 export type RegForm = {
   phone: string;
@@ -14,10 +15,19 @@ export type RegForm = {
   mode: "in_person" | "online";
   track: string;
   title: string;
-  presenter: string;
-  authors: string;
+  authorList: Author[];
   keywords: string;
   abstract: string;
+};
+
+type TextKey = Exclude<keyof RegForm, "authorList">;
+
+export const EMPTY_AUTHOR: Author = {
+  name: "",
+  affiliation: "",
+  email: "",
+  phone: "",
+  presenter: false,
 };
 
 export const EMPTY_FORM: RegForm = {
@@ -28,8 +38,7 @@ export const EMPTY_FORM: RegForm = {
   mode: "in_person",
   track: "",
   title: "",
-  presenter: "",
-  authors: "",
+  authorList: [{ ...EMPTY_AUTHOR, presenter: true }],
   keywords: "",
   abstract: "",
 };
@@ -113,9 +122,8 @@ export function RegFields({
   abstractWords: number;
   personal?: boolean;
 }) {
-  const set = (k: keyof RegForm) => (v: string) =>
-    onChange({ ...value, [k]: v });
-  const ev = (k: keyof RegForm) => ({
+  const set = (k: TextKey) => (v: string) => onChange({ ...value, [k]: v });
+  const ev = (k: TextKey) => ({
     name: k,
     value: value[k],
     onChange: (e: { target: { value: string } }) => set(k)(e.target.value),
@@ -215,19 +223,11 @@ export function RegFields({
             </div>
           )}
           <Field label="Paper title" required {...ev("title")} />
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field
-              label="Presenter"
-              required
-              hint="Who will present the paper"
-              {...ev("presenter")}
-            />
-            <Field
-              label="All authors"
-              hint="In order, e.g. Asha Rai, Ram Thapa and Sita KC"
-              {...ev("authors")}
-            />
-          </div>
+          <AuthorsEditor
+            value={value.authorList}
+            onChange={(authorList) => onChange({ ...value, authorList })}
+            errors={errors.authorList}
+          />
           <Field
             label="Keywords"
             hint="3–6, separated by commas"
@@ -251,5 +251,163 @@ export function RegFields({
         </fieldset>
       )}
     </div>
+  );
+}
+
+const cellCls =
+  "block w-full rounded-md border border-slate-300 px-2.5 py-1.5 text-sm shadow-sm " +
+  "focus:border-brand-600 focus:ring-1 focus:ring-brand-600 focus:outline-none";
+
+/** The paper's authors, in order, with each one's institution and contacts; one presents. */
+function AuthorsEditor({
+  value,
+  onChange,
+  errors,
+}: {
+  value: Author[];
+  onChange: (v: Author[]) => void;
+  errors?: string[];
+}) {
+  const update = (i: number, patch: Partial<Author>) =>
+    onChange(value.map((a, j) => (j === i ? { ...a, ...patch } : a)));
+  const choosePresenter = (i: number) =>
+    onChange(value.map((a, j) => ({ ...a, presenter: j === i })));
+  const move = (i: number, d: -1 | 1) => {
+    const next = [...value];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    onChange(next);
+  };
+  const remove = (i: number) => {
+    const next = value.filter((_, j) => j !== i);
+    if (value[i].presenter && next[0])
+      next[0] = { ...next[0], presenter: true };
+    onChange(next);
+  };
+
+  return (
+    <div>
+      <span className="block text-sm font-medium text-slate-700">
+        Authors <span className="text-red-600">*</span>
+      </span>
+      <p className="mt-0.5 text-xs text-slate-500">
+        In the order they appear on the paper. Choose who presents; the
+        presenter&apos;s phone is required.
+      </p>
+      <ol className="mt-3 space-y-3">
+        {value.map((a, i) => (
+          <li
+            key={i}
+            className={cn(
+              "rounded-lg p-3 ring-1",
+              a.presenter
+                ? "bg-brand-50/50 ring-brand-200"
+                : "bg-white ring-slate-200",
+            )}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+                Author {i + 1}
+              </span>
+              <div className="flex items-center gap-1">
+                <label className="mr-2 inline-flex cursor-pointer items-center gap-1.5 text-sm text-slate-700">
+                  <input
+                    type="radio"
+                    name="presenter"
+                    checked={a.presenter}
+                    onChange={() => choosePresenter(i)}
+                    className="accent-brand-700"
+                  />
+                  Presenter
+                </label>
+                <IconBtn
+                  label="Move up"
+                  disabled={i === 0}
+                  onClick={() => move(i, -1)}
+                >
+                  <ArrowUp className="size-4" />
+                </IconBtn>
+                <IconBtn
+                  label="Move down"
+                  disabled={i === value.length - 1}
+                  onClick={() => move(i, 1)}
+                >
+                  <ArrowDown className="size-4" />
+                </IconBtn>
+                <IconBtn
+                  label="Remove author"
+                  disabled={value.length === 1}
+                  onClick={() => remove(i)}
+                  danger
+                >
+                  <Trash2 className="size-4" />
+                </IconBtn>
+              </div>
+            </div>
+            <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+              {(
+                [
+                  ["name", "Full name", "text"],
+                  ["affiliation", "Institution", "text"],
+                  ["email", "Email", "email"],
+                  ["phone", a.presenter ? "Phone" : "Phone (optional)", "tel"],
+                ] as const
+              ).map(([key, label, type]) => (
+                <input
+                  key={key}
+                  type={type}
+                  aria-label={`Author ${i + 1} ${label}`}
+                  placeholder={label}
+                  value={a[key]}
+                  onChange={(e) => update(i, { [key]: e.target.value })}
+                  className={cellCls}
+                />
+              ))}
+            </div>
+          </li>
+        ))}
+      </ol>
+      {errors && errors.length > 0 && (
+        <ul className="mt-2 space-y-0.5 text-xs text-red-600">
+          {errors.map((e) => (
+            <li key={e}>{e}</li>
+          ))}
+        </ul>
+      )}
+      {value.length < 15 && (
+        <button
+          type="button"
+          onClick={() => onChange([...value, { ...EMPTY_AUTHOR }])}
+          className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-sm font-medium text-brand-700 hover:border-brand-300 hover:bg-brand-50"
+        >
+          <Plus className="size-4" aria-hidden /> Add author
+        </button>
+      )}
+    </div>
+  );
+}
+
+function IconBtn({
+  label,
+  children,
+  danger,
+  ...props
+}: {
+  label: string;
+  danger?: boolean;
+  children: ReactNode;
+} & ComponentProps<"button">) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      className={cn(
+        "rounded-md p-1.5 text-slate-500 hover:bg-slate-100 disabled:opacity-30 disabled:hover:bg-transparent",
+        danger && "hover:text-red-600",
+      )}
+      {...props}
+    >
+      {children}
+    </button>
   );
 }

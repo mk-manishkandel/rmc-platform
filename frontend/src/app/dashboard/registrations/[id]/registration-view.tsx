@@ -2,12 +2,7 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import {
-  useEffect,
-  useState,
-  type FormEvent,
-  type ReactNode,
-} from "react";
+import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check, FileText, Pencil, Upload } from "lucide-react";
 import {
   EMPTY_FORM,
@@ -341,8 +336,7 @@ export function RegistrationView({ id }: { id: string }) {
       mode,
       track,
       title,
-      presenter,
-      authors,
+      authorList,
       keywords,
       abstract,
     } = reg;
@@ -354,8 +348,17 @@ export function RegistrationView({ id }: { id: string }) {
       mode,
       track,
       title,
-      presenter,
-      authors,
+      authorList: authorList.length
+        ? authorList
+        : [
+            {
+              name: "",
+              affiliation: "",
+              email: "",
+              phone: "",
+              presenter: true,
+            },
+          ],
       keywords,
       abstract,
     });
@@ -536,8 +539,30 @@ export function RegistrationView({ id }: { id: string }) {
                 <Row k="Country" v={countryName(reg.country)} />
                 <Row k="Phone" v={reg.phone} />
                 <Row k="Track" v={reg.track} />
-                <Row k="Presenter" v={reg.presenter} />
-                <Row k="Authors" v={reg.authors} />
+                <Row
+                  k="Authors"
+                  v={
+                    reg.authorList.length > 0 && (
+                      <ol className="space-y-1.5">
+                        {reg.authorList.map((a, i) => (
+                          <li key={i}>
+                            <span className="font-medium">{a.name}</span>
+                            {a.presenter && (
+                              <span className="ml-2 rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-800">
+                                Presenter
+                              </span>
+                            )}
+                            <span className="block text-slate-600">
+                              {[a.affiliation, a.email, a.phone]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            </span>
+                          </li>
+                        ))}
+                      </ol>
+                    )
+                  }
+                />
                 <Row k="Keywords" v={reg.keywords} />
                 <Row
                   k="Payment"

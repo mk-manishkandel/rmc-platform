@@ -77,8 +77,16 @@ def register(api, conf, name="Nepali presenter", **extra):
         "mode": "in_person",
         "track": "Finance",
         "title": "A paper",
-        "presenter": "Asha Rai",
-        "authors": "Asha Rai and Ram Thapa",
+        "authorList": [
+            {
+                "name": "Asha Rai",
+                "affiliation": "BIC",
+                "email": "P@example.com",
+                "phone": "+9779812345678",
+                "presenter": True,
+            },
+            {"name": "Ram Thapa", "affiliation": "TU", "email": "ram@example.com", "phone": ""},
+        ],
         "abstract": "word " * 40,
         **extra,
     }
@@ -252,3 +260,43 @@ def test_upcoming_flag(client, conf):
     rows = {c["slug"]: c for c in client.get("/api/v1/conferences/").json()}
     assert rows[conf.slug]["upcoming"] and rows[conf.slug]["registrationOpen"]
     assert not rows[old.slug]["upcoming"] and not rows[old.slug]["registrationOpen"]
+
+
+def test_author_list_checks(api, conf):
+    reg = register(api, conf).json()
+    assert reg["presenter"] == "Asha Rai" and reg["authors"] == "Asha Rai and Ram Thapa"
+    assert reg["authorList"][0]["email"] == "p@example.com"
+    assert reg["authorList"][1] == {
+        "name": "Ram Thapa",
+        "affiliation": "TU",
+        "email": "ram@example.com",
+        "phone": "",
+        "presenter": False,
+    }
+    url = f"/api/v1/registrations/{reg['id']}/"
+
+    def patch(people):
+        return api.patch(url, {"authorList": people}, content_type="application/json")
+
+    one = {"name": "A", "affiliation": "X", "email": "a@example.com", "phone": "1"}
+    r = patch([one])  # nobody presents
+    assert r.status_code == 400 and "presenter" in r.json()["authorList"][0]
+    r = patch([{**one, "presenter": True}, {**one, "presenter": True}])
+    assert r.status_code == 400
+    r = patch([{**one, "presenter": True, "phone": ""}])
+    assert r.json()["authorList"] == ["Author 1: enter the phone."]
+    r = patch([{**one, "presenter": True}, {"name": "B", "affiliation": "", "email": "bad"}])
+    assert r.json()["authorList"] == ["Author 2: enter the institution."]
+    r = patch([{**one, "presenter": True}, {"name": "B", "affiliation": "Y", "email": "bad"}])
+    assert r.json()["authorList"] == ["Author 2: the email address is not valid."]
+    r = patch(
+        [
+            {**one},
+            {"name": "B", "affiliation": "Y", "email": "b@x.com", "phone": "2", "presenter": True},
+        ]
+    )
+    assert (
+        r.status_code == 200 and r.json()["presenter"] == "B" and r.json()["authors"] == "A and B"
+    )
+    r = patch([])
+    assert r.status_code == 400

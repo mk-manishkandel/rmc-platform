@@ -1,5 +1,6 @@
 from django.contrib import admin, messages
-from django.utils.html import format_html
+from django.utils.html import format_html, format_html_join
+from django.utils.safestring import mark_safe
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.decorators import display
 
@@ -281,6 +282,7 @@ class RegistrationAdmin(ModelAdmin):
         "confirmed_at",
         "paper_link",
         "session_line",
+        "authors_table",
         "created_at",
     ]
     fieldsets = (
@@ -318,7 +320,7 @@ class RegistrationAdmin(ModelAdmin):
                 "fields": (
                     ("paper_id", "track"),
                     "title",
-                    ("presenter", "authors"),
+                    "authors_table",
                     "keywords",
                     "abstract",
                     "paper_link",
@@ -386,6 +388,37 @@ class RegistrationAdmin(ModelAdmin):
     @display(description="Full paper")
     def paper_link(self, obj):
         return self._file(obj, "paper", obj.full_paper_name if obj.full_paper else "")
+
+    @display(description="Authors")
+    def authors_table(self, obj):
+        if not obj.author_list:
+            return "-"
+        rows = format_html_join(
+            "",
+            "<tr><td style='padding:4px 12px 4px 0'>{}{}</td>"
+            "<td style='padding:4px 12px 4px 0'>{}</td>"
+            "<td style='padding:4px 12px 4px 0'><a href='mailto:{}'>{}</a></td>"
+            "<td style='padding:4px 0'>{}</td></tr>",
+            (
+                (
+                    a.get("name", ""),
+                    mark_safe(" <b style='color:#16a34a'>(presenter)</b>")
+                    if a.get("presenter")
+                    else "",
+                    a.get("affiliation", ""),
+                    a.get("email", ""),
+                    a.get("email", ""),
+                    a.get("phone", "") or "-",
+                )
+                for a in obj.author_list
+            ),
+        )
+        return format_html(
+            "<table style='font-size:13px'><thead><tr style='color:#64748b;text-align:left'>"
+            "<th>Name</th><th>Institution</th><th>Email</th><th>Phone</th></tr></thead>"
+            "<tbody>{}</tbody></table>",
+            rows,
+        )
 
     @display(description="Line for a session's papers")
     def session_line(self, obj):

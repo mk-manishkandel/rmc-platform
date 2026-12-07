@@ -27,6 +27,14 @@ export type PaymentMethod = {
   instructions: string;
 };
 
+export type Author = {
+  name: string;
+  affiliation: string;
+  email: string;
+  phone: string;
+  presenter: boolean;
+};
+
 export type RegistrationInfo = {
   slug: string;
   short: string;
@@ -70,6 +78,7 @@ export type Registration = {
   title: string;
   presenter: string;
   authors: string;
+  authorList: Author[];
   keywords: string;
   abstract: string;
   paperId: string;
