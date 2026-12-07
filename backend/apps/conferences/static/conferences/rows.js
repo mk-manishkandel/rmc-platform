@@ -32,6 +32,212 @@
       .join("\n");
   }
 
+  /* Searchable picker, like the site's country field: type to filter, arrows and
+     Enter to choose. One list element is shared by every picker on the page. */
+  var pop = null;
+  var popOwner = null;
+
+  function fold(s) {
+    return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  }
+
+  function closePop() {
+    if (pop) pop.hidden = true;
+    var owner = popOwner;
+    popOwner = null;
+    if (owner) owner.onClose();
+  }
+
+  function combo(choices, value, label, onPick) {
+    var featured = [];
+    var rest = choices.slice();
+    var sep = choices.findIndex(function (c) { return /^─+$/.test(c); });
+    if (sep >= 0) {
+      featured = choices.slice(0, sep);
+      rest = choices.slice(sep + 1);
+    }
+    var all = featured.concat(rest);
+
+    var wrap = document.createElement("div");
+    wrap.className = "rows-combo";
+    var input = document.createElement("input");
+    input.type = "text";
+    input.autocomplete = "off";
+    input.setAttribute("role", "combobox");
+    input.setAttribute("aria-autocomplete", "list");
+    input.setAttribute("aria-expanded", "false");
+    input.setAttribute("aria-label", label);
+    input.placeholder = "Search…";
+    input.value = value;
+    wrap.appendChild(input);
+    var chev = document.createElement("span");
+    chev.className = "rows-combo-chev";
+    chev.setAttribute("aria-hidden", "true");
+    wrap.appendChild(chev);
+
+    var items = [];
+    var active = 0;
+    var current = value;
+
+    function isOpen() {
+      return popOwner && popOwner.input === input;
+    }
+
+    // Best first: name starts with the text, then any word does ("kor" finds South Korea).
+    function matches(q) {
+      q = fold(q.trim());
+      if (!q) {
+        var list = featured.map(function (c) { return { v: c }; });
+        if (featured.length) list.push({ divider: true });
+        return list.concat(rest.map(function (c) { return { v: c }; }));
+      }
+      return all
+        .map(function (c) {
+          var n = fold(c);
+          var r = n.indexOf(q) === 0 ? 0
+            : n.split(/[\s\-(&.]+/).some(function (w) { return w.indexOf(q) === 0; }) ? 1 : -1;
+          return { v: c, r: r };
+        })
+        .filter(function (m) { return m.r >= 0; })
+        .sort(function (a, b) { return a.r - b.r; });
+    }
+
+    function place() {
+      var r = input.getBoundingClientRect();
+      var below = window.innerHeight - r.bottom;
+      pop.style.left = r.left + "px";
+      pop.style.width = Math.max(r.width, 220) + "px";
+      if (below < 260 && r.top > below) {
+        pop.style.top = "";
+        pop.style.bottom = window.innerHeight - r.top + 4 + "px";
+      } else {
+        pop.style.bottom = "";
+        pop.style.top = r.bottom + 4 + "px";
+      }
+    }
+
+    function draw(q) {
+      var found = matches(q);
+      pop.innerHTML = "";
+      if (current && !q) {
+        var clear = document.createElement("li");
+        clear.className = "rows-pop-clear";
+        clear.textContent = "Clear";
+        clear.onmousedown = function (e) { e.preventDefault(); pick(""); };
+        pop.appendChild(clear);
+      }
+      items = [];
+      found.forEach(function (m) {
+        var li = document.createElement("li");
+        if (m.divider) {
+          li.className = "rows-pop-divider";
+          li.setAttribute("role", "separator");
+          pop.appendChild(li);
+          return;
+        }
+        var idx = items.length;
+        items.push(m);
+        li.setAttribute("role", "option");
+        li.dataset.index = idx;
+        li.textContent = m.v;
+        if (m.v === current) {
+          li.setAttribute("aria-selected", "true");
+          li.classList.add("is-selected");
+        }
+        li.onmousedown = function (e) { e.preventDefault(); pick(m.v); };
+        li.onmouseenter = function () { setActive(idx); };
+        pop.appendChild(li);
+      });
+      if (!items.length) {
+        var none = document.createElement("li");
+        none.className = "rows-pop-empty";
+        none.textContent = "No country matches “" + q + "”";
+        pop.appendChild(none);
+      }
+      setActive(Math.min(active, Math.max(items.length - 1, 0)));
+    }
+
+    function setActive(k) {
+      active = k;
+      pop.querySelectorAll("li[role=option]").forEach(function (li) {
+        li.classList.toggle("is-active", Number(li.dataset.index) === k);
+      });
+      var el = pop.querySelector('li[data-index="' + k + '"]');
+      if (el) el.scrollIntoView({ block: "nearest" });
+    }
+
+    function open() {
+      if (isOpen()) return;
+      closePop();
+      if (!pop) {
+        pop = document.createElement("ul");
+        pop.className = "rows-pop";
+        pop.setAttribute("role", "listbox");
+        document.body.appendChild(pop);
+        window.addEventListener("resize", closePop);
+        // The list is fixed to the screen: close it when the page scrolls under it.
+        document.addEventListener("scroll", function (e) {
+          if (pop && !pop.hidden && !pop.contains(e.target)) closePop();
+        }, true);
+      }
+      popOwner = {
+        input: input,
+        onClose: function () {
+          input.setAttribute("aria-expanded", "false");
+          input.value = current;
+          input.placeholder = "Search…";
+        },
+      };
+      input.setAttribute("aria-expanded", "true");
+      input.value = "";
+      input.placeholder = current || "Search…";
+      pop.hidden = false;
+      place();
+      active = 0;
+      draw("");
+      var at = items.findIndex(function (m) { return m.v === current; });
+      if (at >= 0) setActive(at);
+    }
+
+    function pick(v) {
+      current = v;
+      onPick(v);
+      closePop();
+    }
+
+    input.addEventListener("focus", open);
+    input.addEventListener("click", open);
+    input.addEventListener("input", function () {
+      var q = input.value;
+      if (!isOpen()) {
+        open(); // clears the field: put back what was typed
+        input.value = q;
+      }
+      active = 0;
+      draw(q);
+    });
+    input.addEventListener("blur", function () {
+      if (isOpen()) closePop();
+    });
+    input.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown") {
+        e.preventDefault();
+        if (!isOpen()) open();
+        else setActive(Math.min(active + 1, items.length - 1));
+      } else if (e.key === "ArrowUp") {
+        e.preventDefault();
+        if (isOpen()) setActive(Math.max(active - 1, 0));
+      } else if (e.key === "Enter") {
+        e.preventDefault(); // never submit the admin form from here
+        if (isOpen() && items[active]) pick(items[active].v);
+      } else if (e.key === "Escape" && isOpen()) {
+        e.preventDefault();
+        closePop();
+      }
+    });
+    return wrap;
+  }
+
   function grow(ta) {
     ta.style.height = "auto";
     ta.style.height = ta.scrollHeight + 2 + "px";
@@ -86,24 +292,12 @@
           var td = document.createElement("td");
           var choices = cfg.columns[j].choices;
           if (choices) {
-            var sel = document.createElement("select");
-            sel.setAttribute("aria-label", cfg.columns[j].label + " " + (i + 1));
-            var opts = [""].concat(choices);
-            // Keep a value that is not in the list rather than losing it.
-            if (cell && opts.indexOf(cell) === -1) opts.splice(1, 0, cell);
-            opts.forEach(function (o) {
-              var op = document.createElement("option");
-              op.value = o;
-              op.textContent = o || cfg.columns[j].placeholder || "";
-              if (/^─+$/.test(o)) op.disabled = true;
-              if (o === cell) op.selected = true;
-              sel.appendChild(op);
-            });
-            sel.addEventListener("change", function () {
-              rows[i][j] = sel.value;
-              save();
-            });
-            td.appendChild(sel);
+            td.appendChild(
+              combo(choices, cell, cfg.columns[j].label + " " + (i + 1), function (v) {
+                rows[i][j] = v;
+                save();
+              })
+            );
             tr.appendChild(td);
             return;
           }
@@ -164,7 +358,7 @@
       body.querySelectorAll("textarea").forEach(grow);
       if (focus) {
         var last = body.lastElementChild;
-        if (last) last.querySelector("textarea, select").focus();
+        if (last) last.querySelector("textarea, input").focus();
       }
     }
 

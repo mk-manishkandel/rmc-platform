@@ -7,7 +7,7 @@
 .rows-table td { padding: 0.1875rem 0.1875rem; vertical-align: top; }
 .rows-table td.rows-num { width: 2rem; color: #94a3b8; text-align: right; padding-top: 0.6rem; font-variant-numeric: tabular-nums; }
 .rows-table textarea,
-.rows-table select {
+.rows-table .rows-combo input {
   width: 100%; min-height: 2.25rem; resize: none; overflow: hidden; display: block;
   padding: 0.45rem 0.6rem; line-height: 1.35; border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 0.375rem; background: transparent; color: inherit; font: inherit;
@@ -35,5 +35,31 @@
 /* The admin caps field width for single inputs; a table needs the room. */
 div:has(> .rows-widget) { max-width: none !important; }
 .rows-table textarea::placeholder { color: #cbd5e1; font-style: italic; }
-.rows-table select { padding-right: 1.6rem; cursor: pointer; height: 2.25rem; }
-.rows-table select:focus { outline: 2px solid #2563eb; outline-offset: -1px; border-color: transparent; }
+/* Searchable picker (country), styled like the site's country field. */
+.rows-combo { position: relative; }
+.rows-table .rows-combo input { padding-right: 1.75rem; height: 2.25rem; cursor: pointer; }
+.rows-table .rows-combo input:focus { outline: 2px solid #2563eb; outline-offset: -1px; border-color: transparent; cursor: text; }
+.rows-table .rows-combo input::placeholder { color: #94a3b8; font-style: normal; }
+.rows-combo-chev {
+  position: absolute; right: 0.6rem; top: 50%; width: 0.45rem; height: 0.45rem; pointer-events: none;
+  border-right: 1.5px solid #94a3b8; border-bottom: 1.5px solid #94a3b8; transform: translateY(-70%) rotate(45deg);
+}
+.rows-pop {
+  position: fixed; z-index: 1000; max-height: 16rem; overflow: auto; margin: 0; padding: 0.25rem 0;
+  list-style: none; background: #fff; color: #334155; font-size: 0.875rem; border: 1px solid #e2e8f0;
+  border-radius: 0.375rem; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 4px 6px -4px rgba(15, 23, 42, 0.1);
+}
+.rows-pop li[role="option"] {
+  display: flex; align-items: center; justify-content: space-between; padding: 0.375rem 0.75rem; cursor: pointer;
+}
+.rows-pop li.is-active { background: #eff6ff; color: #1e3a8a; }
+.rows-pop li.is-selected::after {
+  content: ""; width: 0.35rem; height: 0.65rem; margin-left: 0.5rem; flex: none;
+  border-right: 2px solid #1d4ed8; border-bottom: 2px solid #1d4ed8; transform: rotate(45deg) translateY(-2px);
+}
+.rows-pop-divider { height: 1px; margin: 0.25rem 0; background: #e2e8f0; }
+.rows-pop-empty { padding: 0.5rem 0.75rem; color: #64748b; }
+.rows-pop-clear {
+  padding: 0.375rem 0.75rem; color: #64748b; font-size: 0.8125rem; cursor: pointer; border-bottom: 1px solid #f1f5f9;
+}
+.rows-pop-clear:hover { background: #fef2f2; color: #dc2626; }
