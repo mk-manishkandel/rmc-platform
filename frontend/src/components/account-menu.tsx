@@ -62,13 +62,13 @@ export function AccountMenu() {
       <div className="flex items-center gap-2">
         <Link
           href="/login"
-          className="rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
+          className="whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100"
         >
           Log in
         </Link>
         <Link
           href="/register"
-          className="hidden rounded-md bg-brand-700 px-3 py-2 text-sm font-medium text-white hover:bg-brand-800 sm:inline-flex"
+          className="hidden whitespace-nowrap rounded-md bg-brand-700 px-3 py-2 text-sm font-medium text-white hover:bg-brand-800 sm:inline-flex"
         >
           Register
         </Link>
