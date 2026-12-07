@@ -6,7 +6,9 @@ An element with id="qr" becomes a QR code of the same size. Text that would run 
 its data-max-width (or, by default, the page) is made smaller to fit.
 """
 
+import functools
 import re
+import subprocess
 import xml.etree.ElementTree as ET
 from io import BytesIO
 from pathlib import Path
@@ -14,9 +16,10 @@ from pathlib import Path
 import cairosvg
 import qrcode
 from django.conf import settings
+from PIL import ImageFont
 from pypdf import PageObject, PdfReader, PdfWriter, Transformation
 
-from .models import Conference, ConferencePerson
+from .models import Conference, ConferencePerson, split_title
 from .svgfiles import SVG_NS, XLINK_NS
 
 for prefix, uri in {
@@ -31,8 +34,8 @@ DEFAULTS = Path(__file__).parent / "static" / "conferences"
 PLACEHOLDER = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
 # Text holding these is shrunk to fit even without data-max-width.
 FIT_BY_DEFAULT = {
-    "name", "role", "designation", "affiliation", "paper_title", "conference_name",
-    "edition", "venue", "theme", "dates",
+    "name", "full_name", "title", "role", "designation", "affiliation", "paper_title",
+    "conference_name", "edition", "venue", "theme", "dates",
 }  # fmt: skip
 A4_PORTRAIT = (595.28, 841.89)  # points
 
@@ -54,8 +57,11 @@ def context(person: ConferencePerson) -> dict[str, str]:
     c = person.conference
     designation = "" if person.designation == person.affiliation else person.designation
     host = settings.SITE_URL.split("//")[-1].rstrip("/")
+    title, plain = split_title(person.name)
     return {
-        "name": person.name,
+        "name": plain,
+        "title": title,
+        "full_name": person.name,
         "role": person.role.name.upper(),
         "role_name": person.role.name,
         "role_colour": person.role.colour,
@@ -95,8 +101,60 @@ def _font_size(el: ET.Element, parents: dict) -> float:
     return 16.0
 
 
+@functools.cache
+def _font_file(family: str, bold: bool) -> str | None:
+    """The font file fontconfig (and so cairo) picks for this family and weight."""
+    try:
+        out = subprocess.run(
+            ["fc-match", "-f", "%{file}", f"{family}:{'bold' if bold else 'regular'}"],
+            capture_output=True, text=True, timeout=5, check=True,
+        )  # fmt: skip
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
+
+
+@functools.cache
+def _font(family: str, bold: bool):
+    path = _font_file(family, bold)
+    if not path:
+        return None
+    try:
+        return ImageFont.truetype(path, 100)
+    except OSError:
+        return None
+
+
+def _style(el: ET.Element, parents: dict, name: str) -> str:
+    """An inherited presentation attribute or style property."""
+    node = el
+    while node is not None:
+        m = re.search(rf"(?:^|;)\s*{name}\s*:\s*([^;]+)", node.get("style", ""))
+        if m:
+            return m.group(1).strip()
+        if node.get(name):
+            return node.get(name)
+        node = parents.get(node)
+    return ""
+
+
+def _measure(el: ET.Element, parents: dict):
+    """A function giving the width of a string in this element's font."""
+    family = _style(el, parents, "font-family").split(",")[0].strip().strip("'\"") or "sans-serif"
+    weight = _style(el, parents, "font-weight")
+    bold = weight == "bold" or (weight.isdigit() and int(weight) >= 600)
+    font = _font(family, bold)
+
+    def width(text: str, size: float, spacing: float = 0.0) -> float:
+        if font is None:
+            return _text_width(text, size, spacing)
+        return font.getlength(text) / 100 * size + spacing * len(text)
+
+    return width
+
+
 def _text_width(text: str, size: float, spacing: float = 0.0) -> float:
-    """A rough width for sans-serif text: good enough to decide when to shrink."""
+    """A rough width for sans-serif text, when no font file can be found."""
     w = 0.0
     for ch in text:
         if ch == " ":
@@ -120,15 +178,15 @@ def _set_size(el: ET.Element, size: float) -> None:
     el.set("font-size", f"{size:.2f}")
 
 
-def _wrap(el: ET.Element, size: float, spacing: float, lines: int) -> float:
+def _wrap(el: ET.Element, size: float, spacing: float, lines: int, measure) -> float:
     """Break the text into up to `lines` lines of similar width; return the widest."""
     words = el.text.split()
     # Fill lines by width, aiming at an equal share of the total.
-    target = _text_width(" ".join(words), size, spacing) / lines
+    target = measure(" ".join(words), size, spacing) / lines
     out: list[list[str]] = [[]]
     for w in words:
         trial = " ".join([*out[-1], w])
-        if out[-1] and _text_width(trial, size, spacing) > target * 1.08 and len(out) < lines:
+        if out[-1] and measure(trial, size, spacing) > target * 1.08 and len(out) < lines:
             out.append([w])
         else:
             out[-1].append(w)
@@ -138,9 +196,9 @@ def _wrap(el: ET.Element, size: float, spacing: float, lines: int) -> float:
         t = ET.SubElement(el, f"{{{SVG_NS}}}tspan")
         t.set("x", x)
         if i:
-            t.set("dy", f"{size * 1.25:.2f}")
+            t.set("dy", f"{size * 1.15:.2f}")
         t.text = " ".join(line)
-    return max(_text_width(" ".join(line), size, spacing) for line in out)
+    return max(measure(" ".join(line), size, spacing) for line in out)
 
 
 def _qr(el: ET.Element, text: str) -> ET.Element:
@@ -207,10 +265,20 @@ def fill(svg: str, ctx: dict[str, str], qr_text: str = "") -> bytes:
             if limit:
                 size = _font_size(el, parents)
                 spacing = _number(el.get("letter-spacing"), 0)
-                width = _text_width("".join(el.itertext()), size, spacing)
+                measure = _measure(el, parents)
+                width = measure("".join(el.itertext()), size, spacing)
                 lines = int(_number(el.get("data-max-lines"), 1))
-                if width > limit and lines >= 2 and len(el) == 0 and el.text:
-                    width = _wrap(el, size, spacing, lines)
+                # Wrap only when shrinking a little would not do.
+                if width > limit / 0.85 and lines >= 2 and len(el) == 0 and el.text:
+                    width = _wrap(el, size, spacing, lines, measure)
+                    # Wrapped text is set a little smaller so the lines stay in their space.
+                    wrapped = _number(el.get("data-wrap-scale"), 1)
+                    if wrapped != 1 and len(el):
+                        _set_size(el, size * wrapped)
+                        for t in el[1:]:
+                            t.set("dy", f"{size * wrapped * 1.15:.2f}")
+                        width *= wrapped
+                        size *= wrapped
                 if width > limit:
                     new = max(size * limit / width, size * 0.4)
                     _set_size(el, new)

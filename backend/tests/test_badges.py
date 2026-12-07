@@ -134,3 +134,14 @@ def test_validate_svg(body, ok):
     else:
         with pytest.raises(ValidationError):
             validate_svg(f)
+
+
+def test_titles_go_on_their_own_line():
+    from apps.conferences.models import split_title
+
+    assert split_title("Assoc. Prof. Dr. Bharat Ram Dhungana") == (
+        "Assoc. Prof. Dr.",
+        "Bharat Ram Dhungana",
+    )
+    assert split_title("Asha Rai") == ("", "Asha Rai")
+    assert split_title("Dr.") == ("", "Dr.")

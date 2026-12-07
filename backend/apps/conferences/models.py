@@ -564,6 +564,17 @@ class BadgeRole(models.Model):
 TITLES = r"(prof|professor|dr|mr|mrs|ms|miss|assoc|asst|associate|assistant|hon|er|ca|sir)\.?"
 
 
+def split_title(name: str) -> tuple[str, str]:
+    """("Prof. Dr.", "Hari Joshi") from "Prof. Dr. Hari Joshi"."""
+    import re
+
+    words = (name or "").split()
+    n = 0
+    while n < len(words) - 1 and re.fullmatch(TITLES, re.sub(r"[^\w.]", "", words[n].lower())):
+        n += 1
+    return " ".join(words[:n]), " ".join(words[n:])
+
+
 def person_key(name: str) -> str:
     """Name without titles or punctuation, to spot the same person in several roles."""
     import re

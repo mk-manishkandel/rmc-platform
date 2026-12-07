@@ -2,11 +2,12 @@
 <!-- BIC conference badge, front. A6 portrait (105 x 148 mm); units are millimetres.
      Printed with the back panel to its right on one card: fold down the middle and the back
      sits behind the front. Two badges per A4 page, one above the other.
-     Placeholders: {{name}} {{role}} {{role_colour}} {{designation}} {{affiliation}}
+     Placeholders: {{title}} (Prof. Dr. ...) {{name}} (without the title) {{full_name}} {{role}} {{role_colour}} {{designation}} {{affiliation}}
      {{country}} {{paper_id}} {{paper_label}} {{paper_title}} {{code}} {{conference}}
      {{conference_name}} {{edition}} {{dates}} {{venue}} {{theme}} {{website}}.
      The element with id="qr" is replaced by a QR code of the same size.
-     data-max-width (mm) on a <text> makes long text shrink to fit; data-max-lines="2" lets it wrap first. -->
+     data-max-width (mm) on a <text> makes long text shrink to fit; data-max-lines="2" lets it wrap
+     to two lines when it is much too long, and data-wrap-scale="0.8" sets wrapped lines smaller. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="105mm" height="148mm" viewBox="0 0 105 148"
      font-family="Noto Sans, DejaVu Sans, Liberation Sans, sans-serif">
   <rect width="105" height="148" fill="#ffffff"/>
@@ -15,14 +16,15 @@
   <text x="52.5" y="20" text-anchor="middle" font-size="3" fill="#c7d2fe" data-max-width="95">{{edition}}</text>
   <text x="52.5" y="25.5" text-anchor="middle" font-size="3" fill="#c7d2fe" data-max-width="95">{{dates}}</text>
 
-  <text x="52.5" y="51" text-anchor="middle" font-size="8" font-weight="700" fill="#0f172a" data-max-width="95">{{name}}</text>
-  <text x="52.5" y="59" text-anchor="middle" font-size="3.6" fill="#334155" data-max-width="95">{{designation}}</text>
-  <text x="52.5" y="65" text-anchor="middle" font-size="3.6" fill="#334155" data-max-width="95" data-max-lines="2">{{affiliation}}</text>
-  <text x="52.5" y="75" text-anchor="middle" font-size="3.2" fill="#64748b" data-max-width="95">{{country}}</text>
-  <text x="52.5" y="82" text-anchor="middle" font-size="3.6" font-weight="700" fill="#0f172a">{{paper_label}}</text>
+  <text x="52.5" y="45" text-anchor="middle" font-size="3.8" fill="#475569" data-max-width="85">{{title}}</text>
+  <text x="52.5" y="53.5" text-anchor="middle" font-size="8" font-weight="700" fill="#0f172a" data-max-width="85" data-max-lines="2" data-wrap-scale="0.8">{{name}}</text>
+  <text x="52.5" y="68" text-anchor="middle" font-size="3.6" fill="#334155" data-max-width="85">{{designation}}</text>
+  <text x="52.5" y="73.5" text-anchor="middle" font-size="3.6" fill="#334155" data-max-width="85" data-max-lines="2">{{affiliation}}</text>
+  <text x="52.5" y="84" text-anchor="middle" font-size="3.2" fill="#64748b" data-max-width="85">{{country}}</text>
+  <text x="52.5" y="90" text-anchor="middle" font-size="3.6" font-weight="700" fill="#0f172a">{{paper_label}}</text>
 
-  <rect id="qr" x="39.5" y="86" width="26" height="26" fill="#e2e8f0"/>
-  <text x="52.5" y="116" text-anchor="middle" font-size="2.4" fill="#94a3b8">{{code}}</text>
+  <rect id="qr" x="41.5" y="93" width="22" height="22" fill="#e2e8f0"/>
+  <text x="52.5" y="119" text-anchor="middle" font-size="2.4" fill="#94a3b8">{{code}}</text>
 
   <rect y="124" width="105" height="24" fill="{{role_colour}}"/>
   <text x="52.5" y="139" text-anchor="middle" font-size="6.5" font-weight="700" fill="#ffffff" letter-spacing="0.4" data-max-width="97">{{role}}</text>
