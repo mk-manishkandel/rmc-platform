@@ -170,3 +170,21 @@ def test_people_list_shows_the_latest_conference_by_default(listed, admin_client
     assert b"Old Guest" in r.content and b"Asha Rai" not in r.content
     r = admin_client.get(url + "?conference=all")
     assert b"Old Guest" in r.content and b"Asha Rai" in r.content
+
+
+def test_presenters_and_co_authors_from_registrations_and_programme(listed):
+    Session.objects.create(
+        conference=listed, number="I-B", title="IT", when="Day 1",
+        papers="IB-01 | Kiran Shah | Kiran Shah, Mina Lama and Asha Rai | India | Paper one",
+    )  # fmt: skip
+    people.sync(listed)
+    by_name = {p.name: p for p in listed.people.select_related("role")}
+    kiran = by_name["Kiran Shah"]
+    assert kiran.role.key == "presenter" and kiran.paper_id == "IB-01"
+    assert kiran.country == "India"
+    assert by_name["Mina Lama"].role.key == "co-author"
+    # Asha presents her own registered paper: that wins over co-authoring another.
+    assert by_name["Asha Rai"].role.key == "presenter"
+    assert any("Co-author" in s for s in by_name["Asha Rai"].sources)
+    # Ram Thapa co-authored Asha's paper but is also a moderator: the senior role wins.
+    assert by_name["Ram Thapa"].role.key == "moderator"

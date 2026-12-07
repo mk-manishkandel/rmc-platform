@@ -1,9 +1,10 @@
 """Build a conference's people list (for badges and certificates) from what is already entered.
 
-Sources: confirmed registrations (the presenting author, or the registrant for attendee
-categories), guests, keynote speakers, session chairs and moderators, panel moderators
-and panellists, and committee members. Someone in several roles appears once, with the
-role whose `order` is lowest; the other roles are kept in `sources`.
+Sources: confirmed registrations (the presenting author and co-authors, or the registrant
+for attendee categories), papers in the session programme (presenter and co-authors), guests,
+keynote speakers, session chairs and moderators, panel moderators and panellists, and
+committee members. Someone in several roles appears once, with the role whose `order` is
+lowest; the other roles are kept in `sources`.
 """
 
 from dataclasses import dataclass, field
@@ -24,6 +25,7 @@ DEFAULT_ROLES = [
     ("panellist", "Panellist", "#0f766e", 60),
     ("committee", "Organising Committee", "#ea580c", 70),
     ("presenter", "Presenter", "#15803d", 80),
+    ("co-author", "Co-author", "#0891b2", 85),
     ("participant", "Participant", "#475569", 90),
     ("volunteer", "Volunteer", "#ca8a04", 100),
 ]
@@ -65,21 +67,27 @@ def candidates(c: Conference) -> list[Candidate]:
         "user", "category"
     )
     for reg in regs:
+        country = COUNTRIES.get(reg.country, "")
         if reg.category.presents_paper and reg.author_list:
-            p = next((a for a in reg.author_list if a.get("presenter")), reg.author_list[0])
-            out.append(
-                Candidate(
-                    name=p["name"],
-                    role="presenter",
-                    affiliation=p.get("affiliation", ""),
-                    country=COUNTRIES.get(reg.country, ""),
-                    email=p.get("email", ""),
-                    paper_id=reg.paper_id,
-                    paper_title=reg.title,
-                    registration=reg,
-                    sources=[f"Registration {reg.reference}"],
+            presenter = next((a for a in reg.author_list if a.get("presenter")), None)
+            presenter = presenter or reg.author_list[0]
+            for a in reg.author_list:
+                out.append(
+                    Candidate(
+                        name=a["name"],
+                        role="presenter" if a is presenter else "co-author",
+                        affiliation=a.get("affiliation", ""),
+                        country=country if a is presenter else "",
+                        email=a.get("email", ""),
+                        paper_id=reg.paper_id,
+                        paper_title=reg.title,
+                        registration=reg if a is presenter else None,
+                        sources=[
+                            f"{'Presenter' if a is presenter else 'Co-author'}, "
+                            f"registration {reg.reference}"
+                        ],
+                    )
                 )
-            )
         else:
             out.append(
                 Candidate(
@@ -87,12 +95,34 @@ def candidates(c: Conference) -> list[Candidate]:
                     role="participant",
                     designation=reg.designation,
                     affiliation=reg.affiliation,
-                    country=COUNTRIES.get(reg.country, ""),
+                    country=country,
                     email=reg.user.email,
                     registration=reg,
                     sources=[f"Registration {reg.reference}"],
                 )
             )
+    # Papers listed in the session programme (also for conferences run before online
+    # registration): the presenter, and every other author.
+    for s in c.sessions.all():
+        for authors, title, pid, presenter, country in s.paper_rows():
+            names = _names(authors)
+            lead = presenter or (names[0] if names else "")
+            label = f"paper {pid}" if pid else f"session {s.number}"
+            if lead:
+                out.append(
+                    Candidate(
+                        name=lead, role="presenter", country=country, paper_id=pid,
+                        paper_title=title, sources=[f"Presenter, {label}"],
+                    )
+                )  # fmt: skip
+            for n in names:
+                if person_key(n) != person_key(lead):
+                    out.append(
+                        Candidate(
+                            name=n, role="co-author", paper_id=pid, paper_title=title,
+                            sources=[f"Co-author, {label}"],
+                        )
+                    )  # fmt: skip
     for g in c.guests.all():
         chief = "chief" in g.role.lower()
         out.append(
