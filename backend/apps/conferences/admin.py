@@ -3,6 +3,8 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.decorators import display
 
+from apps.core.countries import COUNTRIES
+
 from .models import (
     CommitteeMember,
     Conference,
@@ -52,12 +54,17 @@ class ProgramInline(Inline):
     fields = ["day", "time", "item", "who", "order"]
 
 
+# Presenter's country. Nepal and India first: most presenters come from there.
+COUNTRY_CHOICES = ["Nepal", "India", "──────────"] + sorted(
+    (n for n in COUNTRIES.values() if n not in ("Nepal", "India")), key=str.casefold
+)
+
 PAPERS = RowsWidget(
     [
         ("Paper ID", "optional", "5.5rem"),
         ("Presenter", "Who presents", "13%"),
         ("Authors", "if more than the presenter", "18%"),
-        ("Country", "e.g. Nepal", "7rem"),
+        ("Country", "—", "8rem", COUNTRY_CHOICES),
         ("Title", "Paper title", ""),
     ],
     item="paper",

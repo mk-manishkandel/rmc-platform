@@ -84,6 +84,29 @@
         tr.appendChild(num);
         r.forEach(function (cell, j) {
           var td = document.createElement("td");
+          var choices = cfg.columns[j].choices;
+          if (choices) {
+            var sel = document.createElement("select");
+            sel.setAttribute("aria-label", cfg.columns[j].label + " " + (i + 1));
+            var opts = [""].concat(choices);
+            // Keep a value that is not in the list rather than losing it.
+            if (cell && opts.indexOf(cell) === -1) opts.splice(1, 0, cell);
+            opts.forEach(function (o) {
+              var op = document.createElement("option");
+              op.value = o;
+              op.textContent = o || cfg.columns[j].placeholder || "";
+              if (/^─+$/.test(o)) op.disabled = true;
+              if (o === cell) op.selected = true;
+              sel.appendChild(op);
+            });
+            sel.addEventListener("change", function () {
+              rows[i][j] = sel.value;
+              save();
+            });
+            td.appendChild(sel);
+            tr.appendChild(td);
+            return;
+          }
           var ta = document.createElement("textarea");
           ta.rows = 1;
           ta.value = cell;
@@ -141,7 +164,7 @@
       body.querySelectorAll("textarea").forEach(grow);
       if (focus) {
         var last = body.lastElementChild;
-        if (last) last.querySelector("textarea").focus();
+        if (last) last.querySelector("textarea, select").focus();
       }
     }
 

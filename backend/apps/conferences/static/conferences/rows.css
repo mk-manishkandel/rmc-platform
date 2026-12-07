@@ -6,7 +6,8 @@
 }
 .rows-table td { padding: 0.1875rem 0.1875rem; vertical-align: top; }
 .rows-table td.rows-num { width: 2rem; color: #94a3b8; text-align: right; padding-top: 0.6rem; font-variant-numeric: tabular-nums; }
-.rows-table textarea {
+.rows-table textarea,
+.rows-table select {
   width: 100%; min-height: 2.25rem; resize: none; overflow: hidden; display: block;
   padding: 0.45rem 0.6rem; line-height: 1.35; border: 1px solid rgba(148, 163, 184, 0.45);
   border-radius: 0.375rem; background: transparent; color: inherit; font: inherit;
@@ -34,3 +35,5 @@
 /* The admin caps field width for single inputs; a table needs the room. */
 div:has(> .rows-widget) { max-width: none !important; }
 .rows-table textarea::placeholder { color: #cbd5e1; font-style: italic; }
+.rows-table select { padding-right: 1.6rem; cursor: pointer; height: 2.25rem; }
+.rows-table select:focus { outline: 2px solid #2563eb; outline-offset: -1px; border-color: transparent; }

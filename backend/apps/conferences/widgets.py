@@ -14,7 +14,9 @@ class RowsWidget(forms.Textarea):
     template_name = "conferences/rows_widget.html"
 
     def __init__(self, columns, item="row", optional_first=False, attrs=None):
-        """columns: [(label, placeholder, width)], width a CSS length or "" for flexible.
+        """columns: [(label, placeholder, width[, choices])], width a CSS length or ""
+        for flexible. A column with choices is a dropdown; its placeholder is the
+        empty option.
 
         optional_first: the first column may be empty and is then left out of the
         line (a paper without an ID is stored as "Authors | Title").
@@ -29,7 +31,13 @@ class RowsWidget(forms.Textarea):
         ctx["rows_config"] = json.dumps(
             {
                 "columns": [
-                    {"label": c[0], "placeholder": c[1], "width": c[2]} for c in self.columns
+                    {
+                        "label": c[0],
+                        "placeholder": c[1],
+                        "width": c[2],
+                        "choices": list(c[3]) if len(c) > 3 else None,
+                    }
+                    for c in self.columns
                 ],
                 "item": self.item,
                 "optionalFirst": self.optional_first,

@@ -168,4 +168,4 @@ def test_country_column(client):
     }
     assert papers["IA-01"][4] == "India"
     assert all(p[4] for p in papers.values())
-    assert sum(1 for p in papers.values() if p[4] == "Nepal, India") == 2
+    assert not [p for p in papers.values() if "," in p[4]]  # one country each (0008)
