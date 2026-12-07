@@ -1,4 +1,5 @@
 # ruff: noqa: F811  (pytest fixtures shared from test_registrations)
+import xml.etree.ElementTree as ET
 from io import BytesIO
 
 import pytest
@@ -206,3 +207,14 @@ def test_confirming_a_registration_updates_the_people_list(
     with django_capture_on_commit_callbacks(execute=True):
         flow.set_status(reg, S.WITHDRAWN, email=False)
     assert not conf.people.exists()
+
+
+def test_institution_breaks_after_each_comma():
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 105 148">'
+        '<text x="50" y="70" font-size="3.4" data-max-width="85" data-max-lines="3" '
+        'data-line-break=",">{{affiliation}}</text></svg>'
+    )
+    out = fill(svg, {"affiliation": "Dean, Faculty of Management, Pokhara University, Nepal"})
+    lines = [t.text for t in ET.fromstring(out).iter("{http://www.w3.org/2000/svg}tspan")]
+    assert lines == ["Dean", "Faculty of Management", "Pokhara University, Nepal"]

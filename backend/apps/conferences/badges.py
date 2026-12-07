@@ -201,6 +201,24 @@ def _wrap(el: ET.Element, size: float, spacing: float, lines: int, measure) -> f
     return max(measure(" ".join(line), size, spacing) for line in out)
 
 
+def _break_lines(
+    el: ET.Element, sep: str, size: float, spacing: float, lines: int, measure
+) -> float:
+    """Put each `sep`-separated part on its own line (dropping the separator)."""
+    parts = [p.strip() for p in el.text.split(sep) if p.strip()]
+    if len(parts) > lines:
+        parts = parts[: lines - 1] + [f"{sep} ".join(parts[lines - 1 :])]
+    x = el.get("x", "0")
+    el.text = None
+    for i, part in enumerate(parts):
+        t = ET.SubElement(el, f"{{{SVG_NS}}}tspan")
+        t.set("x", x)
+        if i:
+            t.set("dy", f"{size * 1.2:.2f}")
+        t.text = part
+    return max(measure(p, size, spacing) for p in parts)
+
+
 def _qr(el: ET.Element, text: str) -> ET.Element:
     x, y = _number(el.get("x")), _number(el.get("y"))
     w, h = _number(el.get("width"), 30), _number(el.get("height"), 30)
@@ -268,8 +286,13 @@ def fill(svg: str, ctx: dict[str, str], qr_text: str = "") -> bytes:
                 measure = _measure(el, parents)
                 width = measure("".join(el.itertext()), size, spacing)
                 lines = int(_number(el.get("data-max-lines"), 1))
+                sep = el.get("data-line-break")
+                if sep and len(el) == 0 and el.text and sep in el.text:
+                    # One line per part, e.g. "Dean, Faculty of Management, Pokhara
+                    # University" on three lines; extra parts share the last line.
+                    width = _break_lines(el, sep, size, spacing, max(lines, 1), measure)
                 # Wrap only when shrinking a little would not do.
-                if width > limit / 0.85 and lines >= 2 and len(el) == 0 and el.text:
+                elif width > limit / 0.85 and lines >= 2 and len(el) == 0 and el.text:
                     width = _wrap(el, size, spacing, lines, measure)
                     # Wrapped text is set a little smaller so the lines stay in their space.
                     wrapped = _number(el.get("data-wrap-scale"), 1)
