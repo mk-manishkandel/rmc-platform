@@ -121,7 +121,9 @@ export default function DashboardPage() {
     ...(latestDraft ? [latestDraft] : []),
   ];
 
-  const registered = new Set(regs.map((r) => `conf-${r.conferenceSlug}`));
+  const registered = new Set(
+    regs.filter((r) => r.active).map((r) => `conf-${r.conferenceSlug}`),
+  );
   const open = openings.filter((o) => !registered.has(o.key));
 
   return (

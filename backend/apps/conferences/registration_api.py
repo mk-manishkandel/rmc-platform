@@ -71,7 +71,12 @@ class RegistrationInfoView(APIView):
         c = visible_conference(request, slug)
         mine = None
         if request.user.is_authenticated:
-            mine = c.registrations.filter(user=request.user).values_list("pk", flat=True).first()
+            mine = (
+                c.registrations.filter(user=request.user)
+                .exclude(status=S.WITHDRAWN)
+                .values_list("pk", flat=True)
+                .first()
+            )
         return Response(
             {
                 "slug": c.slug,
@@ -250,6 +255,7 @@ class MyRegistrations(APIView):
                     "statusLabel": r.get_status_display(),
                     "conference": r.conference.short,
                     "conferenceSlug": r.conference.slug,
+                    "active": r.status != S.WITHDRAWN,
                     "category": r.category.name,
                     "title": r.title,
                     "createdAt": r.created_at,
@@ -262,7 +268,7 @@ class MyRegistrations(APIView):
         c = visible_conference(request, slug)
         if not c.registration_open:
             raise PermissionDenied("Registration for this conference is not open.")
-        if c.registrations.filter(user=request.user).exists():
+        if c.registrations.filter(user=request.user).exclude(status=S.WITHDRAWN).exists():
             raise ValidationError({"detail": "You have already registered for this conference."})
         ser = RegistrationInput(data=request.data)
         ser.is_valid(raise_exception=True)

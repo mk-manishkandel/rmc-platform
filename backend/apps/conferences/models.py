@@ -460,7 +460,12 @@ class Registration(TimeStampedModel):
     class Meta:
         ordering = ["-created_at"]
         constraints = [
-            models.UniqueConstraint(fields=["conference", "user"], name="one_registration_each")
+            # One active registration each; withdrawn ones stay on record but don't count.
+            models.UniqueConstraint(
+                fields=["conference", "user"],
+                condition=~models.Q(status="withdrawn"),
+                name="one_active_registration_each",
+            )
         ]
 
     def __str__(self) -> str:
@@ -474,6 +479,15 @@ class Registration(TimeStampedModel):
     @property
     def presents(self) -> bool:
         return self.category.presents_paper
+
+    def has_other_active(self) -> bool:
+        """Whether the same person has another registration (not withdrawn) for the conference."""
+        return (
+            Registration.objects.filter(conference_id=self.conference_id, user_id=self.user_id)
+            .exclude(status=self.Status.WITHDRAWN)
+            .exclude(pk=self.pk)
+            .exists()
+        )
 
     def set_authors(self, people: list[dict]) -> None:
         """Store the authors and keep the presenter and author-line text in step."""

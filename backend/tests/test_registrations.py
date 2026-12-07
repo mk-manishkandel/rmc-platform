@@ -300,3 +300,40 @@ def test_author_list_checks(api, conf):
     )
     r = patch([])
     assert r.status_code == 400
+
+
+def test_register_again_after_withdrawing(api, conf, admin_client):
+    first = register(api, conf).json()
+    assert register(api, conf).status_code == 400  # still active
+    r = api.post(
+        f"/api/v1/registrations/{first['id']}/withdraw/", {}, content_type="application/json"
+    )
+    assert r.json()["status"] == "withdrawn"
+    info = api.get(f"/api/v1/conferences/{conf.slug}/registration/").json()
+    assert info["mine"] is None
+    second = register(api, conf)
+    assert second.status_code == 201 and second.json()["reference"] != first["reference"]
+    rows = api.get("/api/v1/registrations/").json()
+    assert sorted(r["active"] for r in rows) == [False, True]
+    # The admin cannot bring the old one back while the new one is active.
+    old = Registration.objects.get(pk=first["id"])
+    r = admin_client.post(
+        f"/admin/conferences/registration/{old.pk}/change/",
+        {
+            "status": "review",
+            "note": "",
+            "internal_notes": "",
+            "phone": old.phone,
+            "country": old.country,
+            "mode": old.mode,
+            "affiliation": old.affiliation,
+            "designation": "",
+            "paper_id": "",
+            "track": "",
+            "title": old.title,
+            "keywords": "",
+            "abstract": old.abstract,
+        },
+    )
+    old.refresh_from_db()
+    assert old.status == "withdrawn" and b"registered again" in r.content

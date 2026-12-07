@@ -106,6 +106,8 @@ export type RegistrationSummary = {
   statusLabel: string;
   conference: string;
   conferenceSlug: string;
+  /** False once withdrawn: the person may register again. */
+  active: boolean;
   category: string;
   title: string;
   createdAt: string;

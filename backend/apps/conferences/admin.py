@@ -1,3 +1,4 @@
+from django import forms
 from django.contrib import admin, messages
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
@@ -245,8 +246,26 @@ STATUS_COLOURS = {
 }
 
 
+class RegistrationForm(forms.ModelForm):
+    class Meta:
+        model = Registration
+        fields = ["status"]  # the admin adds the rest from its fieldsets
+
+    def clean_status(self):
+        new = self.cleaned_data["status"]
+        reg = self.instance
+        if new != Registration.Status.WITHDRAWN and reg.status == Registration.Status.WITHDRAWN:
+            if reg.has_other_active():
+                raise forms.ValidationError(
+                    "This person has registered again since withdrawing. "
+                    "Use their newer registration instead."
+                )
+        return new
+
+
 @admin.register(Registration)
 class RegistrationAdmin(ModelAdmin):
+    form = RegistrationForm
     list_display = [
         "reference",
         "participant",

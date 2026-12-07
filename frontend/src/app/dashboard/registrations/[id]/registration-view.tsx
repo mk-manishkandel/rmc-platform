@@ -9,7 +9,7 @@ import {
   RegFields,
   type RegForm,
 } from "@/components/registration/fields";
-import { Alert, Button, Container, Field } from "@/components/ui";
+import { Alert, Button, ButtonLink, Container, Field } from "@/components/ui";
 import { api, goToLogin } from "@/lib/client";
 import { photoUrl } from "@/lib/conferences";
 import { countryName } from "@/lib/countries";
@@ -440,6 +440,17 @@ export function RegistrationView({ id }: { id: string }) {
             Your abstract is under review. We will email you when there is a
             decision.
           </Alert>
+        )}
+        {reg.status === "withdrawn" && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-700 ring-1 ring-slate-200">
+            <span>
+              You withdrew this registration. You can register again while
+              registration is open.
+            </span>
+            <ButtonLink href={`/conferences/${reg.conference.slug}/register`}>
+              Register again
+            </ButtonLink>
+          </div>
         )}
         {reg.status === "rejected" && (
           <Alert tone="info">
