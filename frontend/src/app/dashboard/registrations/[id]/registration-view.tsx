@@ -393,7 +393,7 @@ export function RegistrationView({ id }: { id: string }) {
   }
 
   return (
-    <Container className="max-w-4xl py-10">
+    <Container className="py-10">
       <Link
         href="/dashboard"
         className="inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"

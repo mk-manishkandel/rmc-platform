@@ -111,7 +111,7 @@ export function RegisterForm({ slug }: { slug: string }) {
         </Container>
       </div>
 
-      <Container className="max-w-3xl py-10">
+      <Container className="py-10">
         {info.note && (
           <div className="mb-8 rounded-lg bg-brand-50/60 p-4 text-sm whitespace-pre-line text-slate-700 ring-1 ring-brand-100">
             {info.note}
@@ -147,7 +147,7 @@ export function RegisterForm({ slug }: { slug: string }) {
                 {info.abstractDeadline &&
                   ` Abstracts close on ${formatDate(info.abstractDeadline)}.`}
               </p>
-              <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 {info.fees.map((f) => (
                   <label
                     key={f.id}
