@@ -1,10 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, CalendarDays, MapPin } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  CalendarDays,
+  FileText,
+  MapPin,
+} from "lucide-react";
 import { Avatar, PersonCard } from "@/components/conference-bits";
-import { Container } from "@/components/ui";
-import { CONFERENCES, conferenceBySlug, photoUrl } from "@/lib/conferences";
+import { ButtonLink, Container } from "@/components/ui";
+import {
+  CONFERENCES,
+  type Session,
+  conferenceBySlug,
+  photoUrl,
+} from "@/lib/conferences";
 
 type Props = { params: Promise<{ slug: string }> };
 
@@ -20,6 +31,66 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
     title: `${c.short}: ${c.name}`,
     description: `${c.edition}, ${c.dates}, ${c.venue}. ${c.summary[0]}`,
   };
+}
+
+function groupBy<T>(items: T[], key: (t: T) => string): [string, T[]][] {
+  const out = new Map<string, T[]>();
+  for (const t of items) out.set(key(t), [...(out.get(key(t)) ?? []), t]);
+  return [...out];
+}
+
+function SessionCard({ s }: { s: Session }) {
+  return (
+    <details className="group rounded-xl border border-slate-200 bg-white open:shadow-sm">
+      <summary className="flex cursor-pointer list-none items-start gap-4 p-5 [&::-webkit-details-marker]:hidden">
+        <span className="flex h-10 min-w-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 px-2 text-sm font-semibold text-brand-800">
+          {s.number}
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-semibold text-slate-900">
+            {s.title}
+            {s.online && (
+              <span className="ml-2 inline-flex translate-y-[-1px] items-center rounded-full bg-sky-50 px-2 py-0.5 align-middle text-xs font-medium text-sky-700">
+                Online
+              </span>
+            )}
+          </span>
+          <span className="mt-0.5 block text-sm text-slate-500">
+            {s.room} · {s.papers.length} papers
+          </span>
+        </span>
+        <ArrowRight
+          className="mt-2 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90"
+          aria-hidden
+        />
+      </summary>
+      <div className="border-t border-slate-100 px-5 pt-4 pb-5">
+        <p className="text-sm text-slate-600">
+          Chair: <span className="font-medium text-slate-800">{s.chair}</span> ·
+          Moderator:{" "}
+          <span className="font-medium text-slate-800">{s.moderator}</span>
+        </p>
+        <ol className="mt-4 divide-y divide-slate-100">
+          {s.papers.map(([authors, title, id]) => (
+            <li
+              key={title + authors}
+              className="py-2.5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-4"
+            >
+              <span className="text-sm text-slate-500">
+                {id && (
+                  <span className="mr-1.5 font-mono text-xs text-slate-400">
+                    {id}
+                  </span>
+                )}
+                {authors}
+              </span>
+              <span className="block text-slate-900">{title}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </details>
+  );
 }
 
 function Section({
@@ -54,7 +125,12 @@ export default async function ConferencePage({ params }: Props) {
   const toc = [
     ["overview", "Overview"],
     ["speakers", conf.plenaryTitle],
-    conf.sessions && ["programme", "Programme"],
+    conf.program && ["programme", "Programme"],
+    conf.sessions && ["sessions", "Technical sessions"],
+    conf.panels && [
+      "panels",
+      conf.panels.length > 1 ? "Panel discussions" : "Panel discussion",
+    ],
     conf.committees && ["committees", "Committees"],
     conf.photos && ["photos", "Photos"],
   ].filter(Boolean) as [string, string][];
@@ -85,6 +161,20 @@ export default async function ConferencePage({ params }: Props) {
               {conf.venue}
             </span>
           </p>
+          {conf.materials && (
+            <div className="mt-6 flex flex-wrap gap-3">
+              {conf.materials.map((m) => (
+                <ButtonLink
+                  key={m.href}
+                  href={m.href}
+                  variant="secondary"
+                  external
+                >
+                  <FileText className="size-4" aria-hidden /> {m.label}
+                </ButtonLink>
+              ))}
+            </div>
+          )}
           <dl className="mt-10 grid grid-cols-2 border-t border-slate-200 pt-6 sm:grid-cols-4">
             {conf.stats.map(([value, label]) => (
               <div
@@ -177,101 +267,135 @@ export default async function ConferencePage({ params }: Props) {
           </Section>
 
           <Section id="speakers" title={conf.plenaryTitle}>
+            {conf.guests && (
+              <div className="mb-8">
+                <h3 className="font-semibold text-slate-900">
+                  Opening Session guests
+                </h3>
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {conf.guests.map((p) => (
+                    <PersonCard key={p.name} person={p} />
+                  ))}
+                </div>
+              </div>
+            )}
+            {conf.guests && (
+              <h3 className="mb-3 font-semibold text-slate-900">
+                {conf.plenaryTitle}
+              </h3>
+            )}
             <div className="grid gap-3 sm:grid-cols-2">
               {conf.plenary.map((p) => (
-                <PersonCard key={p.name} person={p} />
+                <PersonCard key={p.name + p.role} person={p} />
               ))}
             </div>
           </Section>
 
-          {conf.sessions && (
+          {conf.program && (
             <Section id="programme" title="Programme">
-              <p className="text-slate-600">
-                {conf.sessions.length} parallel technical sessions over two
-                days. Select a session to see its papers.
-              </p>
-              <div className="mt-5 space-y-3">
-                {conf.sessions.map((s) => (
-                  <details
-                    key={s.number}
-                    className="group rounded-xl border border-slate-200 bg-white open:shadow-sm"
+              <div className="grid gap-6 xl:grid-cols-2">
+                {conf.program.map((d) => (
+                  <div
+                    key={d.day}
+                    className="overflow-hidden rounded-xl border border-slate-200"
                   >
-                    <summary className="flex cursor-pointer list-none items-start gap-4 p-5 [&::-webkit-details-marker]:hidden">
-                      <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-sm font-semibold text-brand-800">
-                        {s.number}
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block font-semibold text-slate-900">
-                          {s.title}
-                        </span>
-                        <span className="mt-0.5 block text-sm text-slate-500">
-                          {s.when} · {s.room} · {s.papers.length} papers
-                        </span>
-                      </span>
-                      <ArrowRight
-                        className="mt-2 size-4 shrink-0 text-slate-400 transition-transform group-open:rotate-90"
-                        aria-hidden
-                      />
-                    </summary>
-                    <div className="border-t border-slate-100 px-5 pt-4 pb-5">
-                      <p className="text-sm text-slate-600">
-                        Chair:{" "}
-                        <span className="font-medium text-slate-800">
-                          {s.chair}
-                        </span>{" "}
-                        · Moderator:{" "}
-                        <span className="font-medium text-slate-800">
-                          {s.moderator}
-                        </span>
-                      </p>
-                      <ol className="mt-4 divide-y divide-slate-100">
-                        {s.papers.map(([author, title]) => (
-                          <li
-                            key={title}
-                            className="py-2.5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-4"
-                          >
-                            <span className="text-sm text-slate-500">
-                              {author}
-                            </span>
-                            <span className="block text-slate-900">
-                              {title}
-                            </span>
-                          </li>
+                    <h3 className="bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-900">
+                      {d.day}
+                    </h3>
+                    <table className="w-full text-sm">
+                      <tbody className="divide-y divide-slate-100">
+                        {d.items.map(([time, item, who]) => (
+                          <tr key={time + item} className="align-top">
+                            <td className="w-28 px-4 py-2.5 whitespace-nowrap text-slate-500 tabular-nums">
+                              {time}
+                            </td>
+                            <td className="py-2.5 pr-4 text-slate-900">
+                              {item}
+                              {who && (
+                                <span className="block text-slate-500">
+                                  {who}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
                         ))}
-                      </ol>
-                    </div>
-                  </details>
+                      </tbody>
+                    </table>
+                  </div>
                 ))}
               </div>
+            </Section>
+          )}
 
-              {conf.panel && (
-                <div className="mt-8 rounded-2xl bg-slate-50 p-6">
-                  <p className="text-sm font-semibold tracking-wide text-brand-700 uppercase">
-                    Panel discussion
-                  </p>
-                  <h3 className="mt-2 font-serif text-xl font-semibold text-slate-900">
-                    {conf.panel.title}
+          {conf.sessions && (
+            <Section id="sessions" title="Technical sessions">
+              <p className="text-slate-600">
+                {conf.sessions.reduce((n, s) => n + s.papers.length, 0)} papers
+                in {conf.sessions.length} parallel sessions
+                {conf.sessions.some((s) => s.online) &&
+                  `, ${conf.sessions.filter((s) => s.online).length} of them online`}
+                . Select a session to see its papers.
+              </p>
+              {groupBy(conf.sessions, (s) => s.when).map(([when, list]) => (
+                <div key={when} className="mt-6">
+                  <h3 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
+                    {when}
                   </h3>
-                  <p className="mt-2 text-sm text-slate-600">
-                    {conf.panel.text} Moderated by {conf.panel.moderator}.
-                  </p>
-                  <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-                    {conf.panel.members.map((m) => (
-                      <li key={m.name} className="flex items-center gap-3">
-                        <Avatar person={m} />
-                        <span>
-                          <span className="block font-medium text-slate-900">
-                            {m.name}
-                          </span>
-                          <span className="block text-sm text-slate-500">
-                            {m.affiliation}
-                          </span>
-                        </span>
-                      </li>
+                  <div className="mt-3 space-y-3">
+                    {list.map((s) => (
+                      <SessionCard key={s.number} s={s} />
                     ))}
-                  </ul>
+                  </div>
                 </div>
-              )}
+              ))}
+            </Section>
+          )}
+
+          {conf.panels && (
+            <Section
+              id="panels"
+              title={
+                conf.panels.length > 1
+                  ? "Panel discussions"
+                  : "Panel discussion"
+              }
+            >
+              <div className="space-y-6">
+                {conf.panels.map((panel) => (
+                  <div
+                    key={panel.title}
+                    className="rounded-2xl bg-slate-50 p-6"
+                  >
+                    <p className="text-sm font-medium text-brand-700">
+                      {panel.when}
+                    </p>
+                    <h3 className="mt-1 font-serif text-xl font-semibold text-slate-900">
+                      {panel.title}
+                    </h3>
+                    <p className="mt-2 text-sm text-slate-600">
+                      {panel.text && `${panel.text} `}Moderated by{" "}
+                      {panel.moderator}.
+                    </p>
+                    <ul className="mt-5 grid gap-4 sm:grid-cols-2">
+                      {panel.members.map((m) => (
+                        <li key={m.name} className="flex items-center gap-3">
+                          <Avatar person={m} />
+                          <span>
+                            <span className="block font-medium text-slate-900">
+                              {m.name}
+                            </span>
+                            {m.affiliation && (
+                              <span className="block text-sm text-slate-500">
+                                {m.affiliation}
+                              </span>
+                            )}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </div>
             </Section>
           )}
 
