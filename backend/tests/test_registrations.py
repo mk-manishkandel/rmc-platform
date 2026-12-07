@@ -292,7 +292,13 @@ def test_author_list_checks(api, conf):
     r = patch(
         [
             {**one},
-            {"name": "B", "affiliation": "Y", "email": "b@x.com", "phone": "9822222222", "presenter": True},
+            {
+                "name": "B",
+                "affiliation": "Y",
+                "email": "b@x.com",
+                "phone": "9822222222",
+                "presenter": True,
+            },
         ]
     )
     assert (
@@ -361,3 +367,37 @@ def test_phones_are_checked_and_stored_with_country_code(api, conf):
     bad = [{**people[0], "phone": "12"}]
     r = api.patch(url, {"authorList": bad}, content_type="application/json")
     assert r.status_code == 400 and r.json()["authorList"][0].startswith("Author 1: ")
+
+
+def test_calendar_once_confirmed(api, conf, client, django_user_model):
+    conf.end_date = date(2099, 11, 2)
+    conf.save()
+    reg = Registration.objects.get(pk=register(api, conf).json()["id"])
+    url = f"/api/v1/registrations/{reg.pk}/calendar.ics"
+    assert api.get(f"/api/v1/registrations/{reg.pk}/").json()["calendar"] is None
+    assert api.get(url).status_code == 404
+    from apps.conferences import registrations as flow
+
+    flow.set_status(reg, S.CONFIRMED)
+    assert "calendar.google.com" in mail.outbox[-1].body
+    data = api.get(f"/api/v1/registrations/{reg.pk}/").json()
+    assert "dates=20991101%2F20991103" in data["calendar"]["google"]
+    assert "outlook.live.com" in data["calendar"]["outlook"]
+    r = api.get(url)
+    assert r.status_code == 200 and r["Content-Type"].startswith("text/calendar")
+    body = r.content.decode()
+    assert "DTSTART;VALUE=DATE:20991101\r\n" in body and "DTEND;VALUE=DATE:20991103\r\n" in body
+    assert "SUMMARY:BICIC 2099" in body and all(len(x.encode()) <= 75 for x in body.split("\r\n"))
+    other = django_user_model.objects.create_user(email="o@example.com", password="x-Strong-1")
+    client.force_login(other)
+    assert client.get(url).status_code == 404
+
+
+def test_upcoming_until_the_last_day(client, conf):
+    from django.utils import timezone
+
+    today = timezone.localdate()
+    conf.start_date, conf.end_date = today - timedelta(days=1), today
+    conf.save()
+    rows = {c["slug"]: c for c in client.get("/api/v1/conferences/").json()}
+    assert rows[conf.slug]["upcoming"]

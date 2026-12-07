@@ -95,6 +95,8 @@ export type Registration = {
     confirmedAt: string | null;
   };
   fullPaper: { name: string; url: string };
+  /** Set once confirmed: add the conference to a calendar. */
+  calendar: { google: string; outlook: string; ics: string } | null;
   canEdit: boolean;
   canPay: boolean;
   canUploadPaper: boolean;

@@ -6,7 +6,7 @@ from pathlib import Path
 from django.conf import settings
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
-from django.http import FileResponse, Http404
+from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import permissions, serializers, status
@@ -19,6 +19,7 @@ from apps.accounts.phone import normalize_phone
 from apps.core.countries import COUNTRIES
 from apps.submissions.files import _content_matches
 
+from . import calendar
 from . import registrations as flow
 from .models import Conference, FeeCategory, PaymentMethod, Registration, lines
 
@@ -245,6 +246,7 @@ def registration_data(reg: Registration) -> dict:
             "name": reg.full_paper_name,
             "url": file_url(reg, "paper") if reg.full_paper else "",
         },
+        "calendar": calendar.links(reg) if reg.status == S.CONFIRMED else None,
         "canEdit": reg.status in EDITABLE,
         "canPay": reg.status == S.PAYMENT_DUE and bool(methods),
         "canUploadPaper": c.full_paper and reg.presents and reg.status in PAPER_STATUSES,
@@ -431,6 +433,19 @@ class WithdrawView(MyRegistrationMixin, APIView):
         flow.set_status(reg, S.WITHDRAWN)
         flow.notify_committee(reg, "Withdrawn")
         return Response(registration_data(reg))
+
+
+class CalendarView(MyRegistrationMixin, APIView):
+    """The conference as a calendar event (.ics), once the registration is confirmed."""
+
+    def get(self, request, pk):
+        reg = self.get_reg(request, pk)
+        if reg.status != S.CONFIRMED:
+            raise Http404
+        resp = HttpResponse(calendar.ics(reg), content_type="text/calendar; charset=utf-8")
+        resp["Content-Disposition"] = f'attachment; filename="{reg.conference.slug}.ics"'
+        resp["Cache-Control"] = "private, no-store"
+        return resp
 
 
 class FileView(APIView):

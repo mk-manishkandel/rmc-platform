@@ -34,8 +34,8 @@ def summary(c: Conference) -> dict:
         "venue": c.venue,
         "stats": [[s.value, s.label] for s in c.stats.all()],
         "hasSessions": c.n_sessions > 0,
-        # Not yet held (Nepal time); upcoming ones are listed apart from the archive.
-        "upcoming": c.start_date >= timezone.localdate(),
+        # Not over yet (Nepal time); upcoming ones are listed apart from the archive.
+        "upcoming": c.last_day >= timezone.localdate(),
         "registrationOpen": c.registration_open,
     }
 

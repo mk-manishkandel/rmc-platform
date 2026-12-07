@@ -3,7 +3,14 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
-import { ArrowLeft, Check, FileText, Pencil, Upload } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarPlus,
+  Check,
+  FileText,
+  Pencil,
+  Upload,
+} from "lucide-react";
 import {
   withUids,
   EMPTY_FORM,
@@ -38,6 +45,29 @@ function Card({
       <h2 className="font-semibold text-slate-900">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
+  );
+}
+
+function CalendarLink({
+  href,
+  external,
+  children,
+}: {
+  href: string;
+  external?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <a
+      href={href}
+      {...(external
+        ? { target: "_blank", rel: "noopener noreferrer" }
+        : { download: true })}
+      className="inline-flex items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+    >
+      <CalendarPlus className="size-4" aria-hidden />
+      {children}
+    </a>
   );
 }
 
@@ -464,6 +494,25 @@ export function RegistrationView({ id }: { id: string }) {
             {reg.paperId && ` (paper ${reg.paperId})`}. See you at{" "}
             {reg.conference.short}!
           </Alert>
+        )}
+
+        {reg.calendar && (
+          <Card title="Add to your calendar">
+            <p className="text-sm text-slate-600">
+              {reg.conference.short} · {reg.conference.dates}
+            </p>
+            <div className="mt-4 flex flex-wrap gap-2">
+              <CalendarLink href={reg.calendar.google} external>
+                Google Calendar
+              </CalendarLink>
+              <CalendarLink href={reg.calendar.outlook} external>
+                Outlook
+              </CalendarLink>
+              <CalendarLink href={reg.calendar.ics}>
+                Apple Calendar / other (.ics)
+              </CalendarLink>
+            </div>
+          </Card>
         )}
 
         {reg.canPay && (

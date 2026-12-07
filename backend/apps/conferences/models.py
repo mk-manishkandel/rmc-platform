@@ -64,6 +64,9 @@ class Conference(TimeStampedModel):
     name = models.CharField(max_length=300, help_text="The conference title")
     short = models.CharField("Short name", max_length=60, help_text="e.g. BICIC 2027")
     start_date = models.DateField(help_text="First day. Orders the list; the newest comes first.")
+    end_date = models.DateField(
+        null=True, blank=True, help_text="Last day, for a conference of more than one day."
+    )
     dates = models.CharField(
         "Dates as shown",
         max_length=150,
@@ -119,6 +122,10 @@ class Conference(TimeStampedModel):
 
     def get_absolute_url(self) -> str:
         return f"{settings.SITE_URL}/conferences/{self.slug}"
+
+    @property
+    def last_day(self):
+        return max(self.end_date or self.start_date, self.start_date)
 
 
 class Ordered(models.Model):

@@ -24,6 +24,11 @@ urlpatterns = [
         "registrations/<int:pk>/withdraw/", reg.WithdrawView.as_view(), name="registration-withdraw"
     ),
     path(
+        "registrations/<int:pk>/calendar.ics",
+        reg.CalendarView.as_view(),
+        name="registration-calendar",
+    ),
+    path(
         "registrations/<int:pk>/files/<str:kind>",
         reg.FileView.as_view(),
         name="registration-file",

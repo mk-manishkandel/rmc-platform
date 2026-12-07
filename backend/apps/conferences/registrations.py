@@ -136,6 +136,15 @@ def notify_participant(reg: Registration, event: str) -> None:
     lines = [f"Dear {name},", "", body]
     if reg.note.strip() and event != "received":
         lines += ["", "Message from the committee:", reg.note.strip()]
+    if reg.status == S.CONFIRMED:
+        from .calendar import links
+
+        lines += [
+            "",
+            f"{reg.conference.short}: {reg.conference.dates}, {reg.conference.venue}",
+            f"Add it to Google Calendar: {links(reg)['google']}",
+            "(Your registration page also has Outlook and Apple calendar files.)",
+        ]
     lines += [
         "",
         f"Reference: {reg.reference}",
