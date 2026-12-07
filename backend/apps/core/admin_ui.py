@@ -143,6 +143,18 @@ def navigation(request) -> list[dict]:
                     "badge": "apps.core.admin_ui.registrations_badge",
                 },
                 {
+                    "title": "People and badges",
+                    "icon": "badge",
+                    "link": link("admin:conferences_conferenceperson_changelist"),
+                    "permission": _perm("conferences.view_conferenceperson"),
+                },
+                {
+                    "title": "Badge roles",
+                    "icon": "palette",
+                    "link": link("admin:conferences_badgerole_changelist"),
+                    "permission": _perm("conferences.view_badgerole"),
+                },
+                {
                     "title": "Payment methods",
                     "icon": "qr_code_2",
                     "link": link("admin:conferences_paymentmethod_changelist"),

@@ -1,16 +1,24 @@
 from django import forms
 from django.contrib import admin, messages
+from django.http import HttpResponse
+from django.shortcuts import get_object_or_404, redirect
+from django.templatetags.static import static
+from django.urls import reverse
+from django.utils import timezone
 from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
-from unfold.decorators import display
+from unfold.decorators import action, display
 
 from apps.core.countries import COUNTRIES
 
+from . import people as people_list
 from . import registrations as flow
 from .models import (
+    BadgeRole,
     CommitteeMember,
     Conference,
+    ConferencePerson,
     Document,
     FeeCategory,
     Guest,
@@ -210,7 +218,75 @@ class ConferenceAdmin(ModelAdmin):
                 ),
             },
         ),
+        (
+            "Badges",
+            {
+                "classes": ["tab"],
+                "fields": ("badge_help", "badge_front", "badge_back"),
+            },
+        ),
     )
+    readonly_fields = ["badge_help"]
+    actions_detail = ["update_people", "preview_badges"]
+
+    @display(description="How badges work")
+    def badge_help(self, obj):
+        people = (
+            format_html(
+                '<a href="{}?conference__id__exact={}" class="text-primary-600 underline">'
+                "People and badges ({})</a>",
+                reverse("admin:conferences_conferenceperson_changelist"),
+                obj.pk,
+                obj.people.count(),
+            )
+            if obj and obj.pk
+            else "Save the conference first."
+        )
+        return format_html(
+            "<div style='max-width:46rem;line-height:1.6'>"
+            "<p>1. Click <b>Update people list</b> (top right) to gather everyone from confirmed "
+            "registrations, guests, keynotes, session chairs and moderators, panels and "
+            "committees. Then open {}, tick people and choose <b>Print badges</b>: A5 badges, "
+            "two per A4 page, front and back on alternate pages (print double-sided).</p>"
+            "<p>2. To use your own design, upload SVG files at A5 size (148 × 210 mm). Start "
+            "from the built-in ones: <a href='{}' download class='text-primary-600 underline'>"
+            "front</a> · <a href='{}' download class='text-primary-600 underline'>back</a>. "
+            "Type these placeholders where text goes: "
+            "<code>{{{{name}}}} {{{{role}}}} {{{{designation}}}} {{{{affiliation}}}} "
+            "{{{{country}}}} {{{{paper_id}}}} {{{{paper_label}}}} {{{{paper_title}}}} "
+            "{{{{code}}}} {{{{conference}}}} {{{{conference_name}}}} {{{{edition}}}} "
+            "{{{{dates}}}} {{{{venue}}}} {{{{theme}}}} {{{{website}}}}</code>. Use "
+            "<code>{{{{role_colour}}}}</code> as a fill colour; give a rectangle "
+            '<code>id="qr"</code> for the QR code. Type each placeholder in one go so the '
+            "editor keeps it in one piece; use common fonts (Noto Sans, DejaVu, Liberation) or "
+            "convert text you don't fill in to outlines.</p>"
+            "<p>3. <b>Preview badges</b> (top right) shows the design with two people.</p></div>",
+            people,
+            static("conferences/badge-front.svg"),
+            static("conferences/badge-back.svg"),
+        )
+
+    @action(description="Update people list", url_path="update-people", icon="group_add")
+    def update_people(self, request, object_id):
+        conf = get_object_or_404(Conference, pk=object_id)
+        n = people_list.sync(conf)
+        messages.success(
+            request,
+            f"People list updated: {n['added']} added, {n['updated']} updated, "
+            f"{n['removed']} removed; {n['total']} people in all.",
+        )
+        url = reverse("admin:conferences_conferenceperson_changelist")
+        return redirect(f"{url}?conference__id__exact={conf.pk}")
+
+    @action(description="Preview badges", url_path="preview-badges", icon="badge")
+    def preview_badges(self, request, object_id):
+        from .badges import badges_pdf, sample_people
+
+        conf = get_object_or_404(Conference, pk=object_id)
+        pdf = badges_pdf(conf, sample_people(conf))
+        resp = HttpResponse(pdf, content_type="application/pdf")
+        resp["Content-Disposition"] = f'inline; filename="{conf.slug}-badge-preview.pdf"'
+        return resp
 
     @display(description="Status", label={"draft": "warning", "published": "success"})
     def status_badge(self, obj):
@@ -474,3 +550,167 @@ class RegistrationAdmin(ModelAdmin):
             flow.set_status(reg, S.CONFIRMED)
             n += 1
         self.message_user(request, f"{n} registration(s) confirmed and emailed.", messages.SUCCESS)
+
+
+class BadgeRoleForm(forms.ModelForm):
+    class Meta:
+        model = BadgeRole
+        fields = ["name", "colour", "order", "key"]
+        widgets = {"colour": forms.TextInput(attrs={"type": "color", "style": "height:2.4rem"})}
+
+
+@admin.register(BadgeRole)
+class BadgeRoleAdmin(ModelAdmin):
+    form = BadgeRoleForm
+    list_display = ["name", "swatch", "colour", "order"]
+    list_editable = ["colour", "order"]
+    prepopulated_fields = {"key": ("name",)}
+
+    def get_changelist_form(self, request, **kwargs):
+        return BadgeRoleForm
+
+    @display(description="")
+    def swatch(self, obj):
+        return format_html(
+            '<span style="display:inline-block;width:3rem;height:1rem;border-radius:3px;'
+            'background:{}"></span>',
+            obj.colour,
+        )
+
+
+class PersonForm(forms.ModelForm):
+    class Meta:
+        model = ConferencePerson
+        fields = [
+            "conference",
+            "role",
+            "name",
+            "designation",
+            "affiliation",
+            "country",
+            "email",
+            "paper_id",
+            "paper_title",
+            "keep_edits",
+        ]
+
+    def clean(self):
+        data = super().clean()
+        from .models import person_key
+
+        conf, name = data.get("conference"), data.get("name")
+        if conf and name:
+            key = person_key(name) or name.lower()
+            clash = ConferencePerson.objects.filter(conference=conf, key=key)
+            if self.instance.pk:
+                clash = clash.exclude(pk=self.instance.pk)
+            if self.instance.pk and not self.instance.is_manual:
+                key = self.instance.key  # names of listed people may be corrected freely
+                clash = clash.none()
+            if clash.exists():
+                raise forms.ValidationError(f"{name} is already on this conference's list.")
+        return data
+
+
+@admin.register(ConferencePerson)
+class ConferencePersonAdmin(ModelAdmin):
+    form = PersonForm
+    list_display = ["person", "role_badge", "designation", "conference", "printed"]
+    list_filter = [
+        "conference",
+        "role",
+        ("badge_printed_at", admin.EmptyFieldListFilter),
+        "is_manual",
+    ]
+    search_fields = ["name", "affiliation", "designation", "email", "paper_id"]
+    list_select_related = ["role", "conference", "registration"]
+    list_per_page = 200
+    actions = ["print_badges", "clear_printed"]
+    readonly_fields = ["code_display", "source_list", "registration_link", "badge_printed_at"]
+    fieldsets = (
+        (
+            None,
+            {
+                "fields": (
+                    ("conference", "role"),
+                    "name",
+                    ("designation", "affiliation"),
+                    ("country", "email"),
+                    ("paper_id", "paper_title"),
+                    "keep_edits",
+                )
+            },
+        ),
+        (
+            "From",
+            {"fields": ("code_display", "source_list", "registration_link", "badge_printed_at")},
+        ),
+    )
+
+    def save_model(self, request, obj, form, change):
+        if not change:
+            obj.is_manual = True
+        elif not obj.is_manual and form.changed_data and "keep_edits" not in form.changed_data:
+            obj.keep_edits = True  # corrected by hand: keep it that way
+        super().save_model(request, obj, form, change)
+
+    @display(description="Name", header=True)
+    def person(self, obj):
+        return obj.name, obj.affiliation
+
+    @display(description="Role")
+    def role_badge(self, obj):
+        return format_html(
+            '<span style="display:inline-block;padding:1px 8px;border-radius:999px;'
+            'color:#fff;font-size:12px;background:{}">{}</span>',
+            obj.role.colour,
+            obj.role.name,
+        )
+
+    @display(description="Printed", boolean=True)
+    def printed(self, obj):
+        return bool(obj.badge_printed_at)
+
+    @display(description="Badge code")
+    def code_display(self, obj):
+        return obj.code if obj.pk else "-"
+
+    @display(description="Roles found")
+    def source_list(self, obj):
+        if obj.is_manual:
+            return "Added by hand"
+        return format_html_join(mark_safe("<br>"), "{}", ((x,) for x in obj.sources)) or "-"
+
+    @display(description="Registration")
+    def registration_link(self, obj):
+        if not obj.registration_id:
+            return "-"
+        return format_html(
+            '<a href="{}" class="text-primary-600 underline">{}</a>',
+            reverse("admin:conferences_registration_change", args=[obj.registration_id]),
+            obj.registration.reference,
+        )
+
+    @admin.action(description="Print badges (A5, two per A4, double-sided PDF)")
+    def print_badges(self, request, queryset):
+        from .badges import badges_pdf
+
+        confs = set(queryset.values_list("conference_id", flat=True))
+        if len(confs) != 1:
+            self.message_user(
+                request, "Choose people from one conference at a time.", messages.ERROR
+            )
+            return None
+        people = list(queryset.select_related("role", "conference", "registration"))
+        people.sort(key=lambda p: (p.role.order, p.name.lower()))
+        conf = people[0].conference
+        pdf = badges_pdf(conf, people)
+        queryset.update(badge_printed_at=timezone.now())
+        resp = HttpResponse(pdf, content_type="application/pdf")
+        resp["Content-Disposition"] = f'attachment; filename="{conf.slug}-badges.pdf"'
+        return resp
+
+    @admin.action(description="Mark as not printed")
+    def clear_printed(self, request, queryset):
+        n = queryset.update(badge_printed_at=None)
+        self.message_user(request, f"{n} marked as not printed.", messages.SUCCESS)

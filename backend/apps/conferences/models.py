@@ -17,6 +17,8 @@ from PIL import Image, ImageOps
 
 from apps.core.models import TimeStampedModel
 
+from .svgfiles import validate_svg
+
 IMAGE_EXTS = ["jpg", "jpeg", "png", "webp"]
 MAX_UPLOAD = 15 * 1024 * 1024
 
@@ -107,6 +109,20 @@ class Conference(TimeStampedModel):
         "Collect full papers",
         default=False,
         help_text="Let accepted authors upload their full paper (optional for them).",
+    )
+    badge_front = models.FileField(
+        "Badge front (SVG)",
+        upload_to="badge-templates/",
+        blank=True,
+        validators=[FileExtensionValidator(["svg"]), validate_svg],
+        help_text="A5 design with placeholders. Empty: the built-in design.",
+    )
+    badge_back = models.FileField(
+        "Badge back (SVG)",
+        upload_to="badge-templates/",
+        blank=True,
+        validators=[FileExtensionValidator(["svg"]), validate_svg],
+        help_text="The reverse side. Empty: the built-in design.",
     )
     notify_email = models.EmailField(
         "Notify email",
@@ -512,3 +528,99 @@ class Registration(TimeStampedModel):
         authors = "" if self.authors.strip() == self.presenter.strip() else self.authors
         country = COUNTRIES.get(self.country, "")
         return " | ".join([self.paper_id, self.presenter, authors, country, self.title])
+
+
+# ---------------------------------------------------------------------------
+# People at the conference (badges and certificates).
+
+
+class BadgeRole(models.Model):
+    """A role printed on badges, e.g. Keynote Speaker, with its colour band."""
+
+    key = models.SlugField(
+        unique=True, help_text="Used when the list is filled in automatically; don't change."
+    )
+    name = models.CharField(max_length=60, help_text="Printed on the badge, e.g. Keynote Speaker")
+    colour = models.CharField(max_length=7, default="#475569", help_text="e.g. #7c3aed")
+    order = models.PositiveSmallIntegerField(
+        default=0,
+        help_text="Someone with several roles gets the one with the lowest number.",
+    )
+
+    class Meta:
+        ordering = ["order", "name"]
+        verbose_name = "badge role"
+
+    def __str__(self) -> str:
+        return self.name
+
+    def clean(self):
+        import re
+
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", self.colour or ""):
+            raise ValidationError({"colour": "Use a colour like #7c3aed."})
+
+
+TITLES = r"(prof|professor|dr|mr|mrs|ms|miss|assoc|asst|associate|assistant|hon|er|ca|sir)\.?"
+
+
+def person_key(name: str) -> str:
+    """Name without titles or punctuation, to spot the same person in several roles."""
+    import re
+
+    words = re.sub(r"[^\w\s]", " ", (name or "").lower()).split()
+    while words and re.fullmatch(TITLES, words[0]):
+        words.pop(0)
+    return " ".join(words)
+
+
+class ConferencePerson(TimeStampedModel):
+    """Someone who gets a badge (and later a certificate)."""
+
+    conference = models.ForeignKey(Conference, on_delete=models.CASCADE, related_name="people")
+    role = models.ForeignKey(BadgeRole, on_delete=models.PROTECT, related_name="+")
+    name = models.CharField(max_length=200)
+    designation = models.CharField(
+        max_length=250, blank=True, help_text="e.g. Vice Chancellor, or Conference Convenor"
+    )
+    affiliation = models.CharField(max_length=255, blank=True)
+    country = models.CharField(max_length=100, blank=True)
+    email = models.EmailField(blank=True)
+    paper_id = models.CharField(max_length=20, blank=True)
+    paper_title = models.CharField(max_length=500, blank=True)
+    registration = models.ForeignKey(
+        "Registration", on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    key = models.CharField(max_length=200, editable=False)
+    sources = models.JSONField(default=list, blank=True, editable=False)
+    is_manual = models.BooleanField(
+        "Added by hand", default=False, help_text="Never changed by Update people list."
+    )
+    keep_edits = models.BooleanField(
+        default=False,
+        help_text="Tick after correcting details so Update people list leaves them alone.",
+    )
+    badge_printed_at = models.DateTimeField("Badge printed", null=True, blank=True)
+
+    class Meta:
+        ordering = ["role__order", "name"]
+        verbose_name = "conference person"
+        verbose_name_plural = "people and badges"
+        constraints = [
+            models.UniqueConstraint(fields=["conference", "key"], name="one_person_each")
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+    def save(self, *args, **kwargs):
+        if self.is_manual or not self.key:
+            self.key = person_key(self.name) or self.name.lower()
+        super().save(*args, **kwargs)
+
+    @property
+    def code(self) -> str:
+        """Printed on the badge and in its QR code: the registration reference, if any."""
+        if self.registration_id and self.registration and self.registration.reference:
+            return self.registration.reference
+        return f"{self.conference.slug.upper()}-P{self.pk or 0:03d}"

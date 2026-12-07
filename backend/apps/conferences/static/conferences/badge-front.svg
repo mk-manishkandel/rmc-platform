@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- BIC conference badge, front. A5 portrait (148 x 210 mm); units are millimetres.
+     Placeholders: {{name}} {{role}} {{role_colour}} {{designation}} {{affiliation}}
+     {{country}} {{paper_id}} {{paper_label}} {{paper_title}} {{code}} {{conference}}
+     {{conference_name}} {{edition}} {{dates}} {{venue}} {{theme}} {{website}}.
+     The element with id="qr" is replaced by a QR code of the same size.
+     data-max-width (mm) on a <text> makes long text shrink to fit; data-max-lines="2" lets it wrap first. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="148mm" height="210mm" viewBox="0 0 148 210"
+     font-family="Noto Sans, DejaVu Sans, Liberation Sans, sans-serif">
+  <rect width="148" height="210" fill="#ffffff"/>
+  <rect width="148" height="44" fill="#1e2a5a"/>
+  <text x="74" y="17" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff">{{conference}}</text>
+  <text x="74" y="26" text-anchor="middle" font-size="4" fill="#c7d2fe" data-max-width="132">{{edition}}</text>
+  <text x="74" y="34" text-anchor="middle" font-size="4" fill="#c7d2fe" data-max-width="132">{{dates}}</text>
+
+  <text x="74" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#0f172a" data-max-width="132">{{name}}</text>
+  <text x="74" y="95" text-anchor="middle" font-size="5" fill="#334155" data-max-width="132">{{designation}}</text>
+  <text x="74" y="103" text-anchor="middle" font-size="5" fill="#334155" data-max-width="132" data-max-lines="2">{{affiliation}}</text>
+  <text x="74" y="116" text-anchor="middle" font-size="4.5" fill="#64748b" data-max-width="132">{{country}}</text>
+  <text x="74" y="125" text-anchor="middle" font-size="5" font-weight="700" fill="#0f172a">{{paper_label}}</text>
+
+  <rect id="qr" x="56" y="130" width="36" height="36" fill="#e2e8f0"/>
+  <text x="74" y="171" text-anchor="middle" font-size="3.2" fill="#94a3b8">{{code}}</text>
+
+  <rect y="178" width="148" height="32" fill="{{role_colour}}"/>
+  <text x="74" y="198" text-anchor="middle" font-size="9" font-weight="700" fill="#ffffff" letter-spacing="0.6" data-max-width="136">{{role}}</text>
+</svg>

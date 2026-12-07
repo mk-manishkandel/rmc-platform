@@ -1,0 +1,136 @@
+# ruff: noqa: F811  (pytest fixtures shared from test_registrations)
+from io import BytesIO
+
+import pytest
+from django.core.exceptions import ValidationError
+from django.core.files.uploadedfile import SimpleUploadedFile
+from pypdf import PdfReader
+
+from apps.conferences import people
+from apps.conferences.badges import badges_pdf, context, fill
+from apps.conferences.models import ConferencePerson, Guest, Registration, Session, Speaker
+from apps.conferences.svgfiles import validate_svg
+
+from .test_registrations import conf, media, register, user  # noqa: F401
+
+S = Registration.Status
+
+
+@pytest.fixture
+def listed(conf, user, api):
+    register(api, conf)
+    reg = Registration.objects.get()
+    reg.status = S.CONFIRMED
+    reg.save()
+    Guest.objects.create(conference=conf, name="Prof. Dr. Hari Joshi", role="Chief Guest")
+    Speaker.objects.create(conference=conf, name="Sita Karki", role="Professor", affiliation="KU")
+    Session.objects.create(
+        conference=conf, number="I-A", title="Finance", when="Day 1",
+        chair="Dr. Hari Joshi", moderator="Ram Thapa and Gita Rai",
+    )  # fmt: skip
+    return conf
+
+
+@pytest.fixture
+def api(client, user):
+    client.force_login(user)
+    return client
+
+
+def test_sync_merges_roles_and_keeps_hand_edits(listed):
+    n = people.sync(listed)
+    assert n["added"] == 5
+    by_name = {p.name: p for p in listed.people.select_related("role")}
+    hari = by_name["Prof. Dr. Hari Joshi"]
+    assert hari.role.key == "chief-guest" and len(hari.sources) == 2
+    assert by_name["Asha Rai"].role.key == "presenter"
+    assert by_name["Sita Karki"].role.key == "keynote"
+    assert by_name["Gita Rai"].role.key == "moderator"
+
+    gita = by_name["Gita Rai"]
+    gita.affiliation, gita.keep_edits = "Edited", True
+    gita.save()
+    listed.sessions.update(moderator="Ram Thapa")
+    n = people.sync(listed)
+    assert n["removed"] == 0 and listed.people.get(name="Gita Rai").affiliation == "Edited"
+
+    Registration.objects.update(status=S.WITHDRAWN)
+    assert people.sync(listed)["removed"] == 1
+    assert not listed.people.filter(name="Asha Rai").exists()
+
+
+def test_fill_substitutes_escapes_and_drops_outside_links(listed):
+    people.sync(listed)
+    p = listed.people.get(name="Asha Rai")
+    p.name = "Asha <Rai> & Co"
+    svg = (
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"'
+        ' viewBox="0 0 148 210"><text x="10" y="20">{{name}}</text>'
+        '<rect fill="{{role_colour}}" width="1" height="1"/>'
+        '<image xlink:href="http://evil.example/x.png"/>'
+        '<rect id="qr" x="10" y="10" width="30" height="30"/></svg>'
+    )
+    out = fill(svg, context(p), qr_text=p.code).decode()
+    assert "Asha &lt;Rai&gt; &amp; Co" in out
+    assert p.role.colour in out
+    assert "evil.example" not in out
+    assert 'id="qr"' not in out and "<path" in out
+
+
+def test_badges_pdf_pairs_fronts_and_backs(listed):
+    people.sync(listed)
+    pdf = badges_pdf(listed, list(listed.people.select_related("role", "conference")))
+    reader = PdfReader(BytesIO(pdf))
+    assert len(reader.pages) == 6  # 5 people: 3 sheets, front + back each
+    assert round(float(reader.pages[0].mediabox.width)) == 842
+
+
+def test_print_action_and_detail_actions(listed, admin_client):
+    r = admin_client.get(f"/admin/conferences/conference/{listed.pk}/update-people/")
+    assert r.status_code == 302 and listed.people.count() == 5
+    ids = list(listed.people.values_list("pk", flat=True))
+    r = admin_client.post(
+        "/admin/conferences/conferenceperson/",
+        {"action": "print_badges", "_selected_action": ids},
+    )
+    assert r.status_code == 200 and r["Content-Type"] == "application/pdf"
+    assert not listed.people.filter(badge_printed_at__isnull=True).exists()
+    r = admin_client.get(f"/admin/conferences/conference/{listed.pk}/preview-badges/")
+    assert r.status_code == 200 and r.content.startswith(b"%PDF")
+    r = admin_client.get(f"/admin/conferences/conference/{listed.pk}/change/")
+    assert r.status_code == 200 and b"badge-front.svg" in r.content
+    assert admin_client.get("/admin/conferences/conferenceperson/").status_code == 200
+    assert admin_client.get("/admin/conferences/badgerole/").status_code == 200
+
+
+def test_manual_person_and_duplicates(listed, admin_client):
+    people.sync(listed)
+    role = people.roles()["volunteer"]
+    data = {"conference": listed.pk, "role": role.pk, "name": "Asha Rai"}
+    r = admin_client.post("/admin/conferences/conferenceperson/add/", data)
+    assert r.status_code == 200 and b"already on this" in r.content
+    data["name"] = "New Volunteer"
+    r = admin_client.post("/admin/conferences/conferenceperson/add/", data)
+    assert r.status_code == 302
+    p = ConferencePerson.objects.get(name="New Volunteer")
+    assert p.is_manual and p.code.endswith(f"P{p.pk:03d}")
+    people.sync(listed)
+    assert ConferencePerson.objects.filter(name="New Volunteer").exists()
+
+
+@pytest.mark.parametrize(
+    "body,ok",
+    [
+        (b'<svg xmlns="http://www.w3.org/2000/svg"></svg>', True),
+        (b'<!DOCTYPE svg [<!ENTITY x "y">]><svg xmlns="http://www.w3.org/2000/svg"/>', False),
+        (b"<html></html>", False),
+        (b"not xml", False),
+    ],
+)
+def test_validate_svg(body, ok):
+    f = SimpleUploadedFile("t.svg", body, content_type="image/svg+xml")
+    if ok:
+        validate_svg(f)
+    else:
+        with pytest.raises(ValidationError):
+            validate_svg(f)

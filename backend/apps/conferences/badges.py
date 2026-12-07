@@ -1,0 +1,307 @@
+"""Badges from SVG templates: fill in each person's details and lay out A5 badges two to
+an A4 sheet, fronts and backs on alternate pages for double-sided printing.
+
+Templates use {{placeholders}} in text and attributes (see static/conferences/badge-front.svg).
+An element with id="qr" becomes a QR code of the same size. Text that would run wider than
+its data-max-width (or, by default, the page) is made smaller to fit.
+"""
+
+import re
+import xml.etree.ElementTree as ET
+from io import BytesIO
+from pathlib import Path
+
+import cairosvg
+import qrcode
+from django.conf import settings
+from pypdf import PageObject, PdfReader, PdfWriter, Transformation
+
+from .models import Conference, ConferencePerson
+from .svgfiles import SVG_NS, XLINK_NS
+
+for prefix, uri in {
+    "": SVG_NS,
+    "xlink": XLINK_NS,
+    "inkscape": "http://www.inkscape.org/namespaces/inkscape",
+    "sodipodi": "http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd",
+}.items():
+    ET.register_namespace(prefix, uri)
+
+DEFAULTS = Path(__file__).parent / "static" / "conferences"
+PLACEHOLDER = re.compile(r"\{\{\s*([a-z_]+)\s*\}\}")
+# Text holding these is shrunk to fit even without data-max-width.
+FIT_BY_DEFAULT = {
+    "name", "role", "designation", "affiliation", "paper_title", "conference_name",
+    "edition", "venue", "theme", "dates",
+}  # fmt: skip
+A4_LANDSCAPE = (841.89, 595.28)  # points
+
+
+# --- Templates ---------------------------------------------------------------
+
+
+def template_text(field, default_name: str) -> str:
+    if field:
+        with field.open("rb") as fh:
+            return fh.read().decode("utf-8")
+    return (DEFAULTS / default_name).read_text("utf-8")
+
+
+# --- Filling in --------------------------------------------------------------
+
+
+def context(person: ConferencePerson) -> dict[str, str]:
+    c = person.conference
+    designation = "" if person.designation == person.affiliation else person.designation
+    host = settings.SITE_URL.split("//")[-1].rstrip("/")
+    return {
+        "name": person.name,
+        "role": person.role.name.upper(),
+        "role_name": person.role.name,
+        "role_colour": person.role.colour,
+        "designation": designation,
+        "affiliation": person.affiliation,
+        "country": person.country,
+        "email": person.email,
+        "paper_id": person.paper_id,
+        "paper_label": f"Paper {person.paper_id}" if person.paper_id else "",
+        "paper_title": person.paper_title,
+        "code": person.code,
+        "conference": c.short,
+        "conference_name": c.name,
+        "edition": c.edition,
+        "dates": c.dates,
+        "venue": c.venue,
+        "theme": c.theme,
+        "website": f"{host}/conferences/{c.slug}",
+    }
+
+
+def _number(value: str | None, default: float = 0.0) -> float:
+    m = re.match(r"\s*(-?[\d.]+)", value or "")
+    return float(m.group(1)) if m else default
+
+
+def _font_size(el: ET.Element, parents: dict) -> float:
+    node = el
+    while node is not None:
+        style = node.get("style", "")
+        m = re.search(r"font-size\s*:\s*([\d.]+)", style)
+        if m:
+            return float(m.group(1))
+        if node.get("font-size"):
+            return _number(node.get("font-size"), 16)
+        node = parents.get(node)
+    return 16.0
+
+
+def _text_width(text: str, size: float, spacing: float = 0.0) -> float:
+    """A rough width for sans-serif text: good enough to decide when to shrink."""
+    w = 0.0
+    for ch in text:
+        if ch == " ":
+            w += 0.28
+        elif ch.isupper():
+            w += 0.68
+        elif ch.isdigit():
+            w += 0.56
+        elif ch in "il.,'|!:;":
+            w += 0.26
+        elif ch in "mwMW":
+            w += 0.82
+        else:
+            w += 0.53
+    return w * size + spacing * len(text)
+
+
+def _set_size(el: ET.Element, size: float) -> None:
+    style = re.sub(r"font-size\s*:\s*[^;]+;?", "", el.get("style", "")).strip()
+    el.set("style", f"{style};font-size:{size:.2f}px".lstrip(";"))
+    el.set("font-size", f"{size:.2f}")
+
+
+def _wrap(el: ET.Element, size: float, spacing: float, lines: int) -> float:
+    """Break the text into up to `lines` lines of similar width; return the widest."""
+    words = el.text.split()
+    # Fill lines by width, aiming at an equal share of the total.
+    target = _text_width(" ".join(words), size, spacing) / lines
+    out: list[list[str]] = [[]]
+    for w in words:
+        trial = " ".join([*out[-1], w])
+        if out[-1] and _text_width(trial, size, spacing) > target * 1.08 and len(out) < lines:
+            out.append([w])
+        else:
+            out[-1].append(w)
+    x = el.get("x", "0")
+    el.text = None
+    for i, line in enumerate(out):
+        t = ET.SubElement(el, f"{{{SVG_NS}}}tspan")
+        t.set("x", x)
+        if i:
+            t.set("dy", f"{size * 1.25:.2f}")
+        t.text = " ".join(line)
+    return max(_text_width(" ".join(line), size, spacing) for line in out)
+
+
+def _qr(el: ET.Element, text: str) -> ET.Element:
+    x, y = _number(el.get("x")), _number(el.get("y"))
+    w, h = _number(el.get("width"), 30), _number(el.get("height"), 30)
+    qr = qrcode.QRCode(border=0, error_correction=qrcode.constants.ERROR_CORRECT_M)
+    qr.add_data(text)
+    qr.make(fit=True)
+    matrix = qr.get_matrix()
+    n = len(matrix)
+    side = min(w, h)
+    cell = side / n
+    ox, oy = x + (w - side) / 2, y + (h - side) / 2
+    d = "".join(
+        f"M{ox + c * cell:.3f} {oy + r * cell:.3f}h{cell:.3f}v{cell:.3f}h-{cell:.3f}z"
+        for r, row in enumerate(matrix)
+        for c, dark in enumerate(row)
+        if dark
+    )
+    g = ET.Element(f"{{{SVG_NS}}}g")
+    if el.get("transform"):
+        g.set("transform", el.get("transform"))
+    bg = ET.SubElement(g, f"{{{SVG_NS}}}rect")
+    for k, v in {"x": x, "y": y, "width": w, "height": h}.items():
+        bg.set(k, f"{v:.3f}")
+    bg.set("fill", "#ffffff")
+    path = ET.SubElement(g, f"{{{SVG_NS}}}path")
+    path.set("d", d)
+    path.set("fill", "#000000")
+    return g
+
+
+def fill(svg: str, ctx: dict[str, str], qr_text: str = "") -> bytes:
+    root = ET.fromstring(svg.encode("utf-8"))
+    view = root.get("viewBox", "").replace(",", " ").split()
+    page_w = float(view[2]) if len(view) == 4 else _number(root.get("width"), 500)
+    parents = {child: parent for parent in root.iter() for child in parent}
+
+    def sub(text: str) -> str:
+        return PLACEHOLDER.sub(lambda m: ctx.get(m.group(1), m.group(0)), text)
+
+    for el in list(root.iter()):
+        tag = el.tag.split("}")[-1]
+        # No outside files: only embedded (data:) images and internal references.
+        for attr in ("href", f"{{{XLINK_NS}}}href"):
+            ref = el.get(attr)
+            if ref and not (ref.startswith("data:") or ref.startswith("#")):
+                del el.attrib[attr]
+        for k, v in list(el.attrib.items()):
+            if "{{" in v:
+                el.set(k, sub(v))
+        if tag == "text":
+            raw = "".join(el.itertext())
+            keys = set(PLACEHOLDER.findall(raw))
+            for node in el.iter():
+                if node.text:
+                    node.text = sub(node.text)
+                if node is not el and node.tail:
+                    node.tail = sub(node.tail)
+            limit = _number(el.get("data-max-width"), 0)
+            if not limit and keys & FIT_BY_DEFAULT:
+                x = _number(el.get("x"), 0)
+                limit = page_w * 0.9 if el.get("text-anchor") == "middle" else page_w * 0.95 - x
+            if limit:
+                size = _font_size(el, parents)
+                spacing = _number(el.get("letter-spacing"), 0)
+                width = _text_width("".join(el.itertext()), size, spacing)
+                lines = int(_number(el.get("data-max-lines"), 1))
+                if width > limit and lines >= 2 and len(el) == 0 and el.text:
+                    width = _wrap(el, size, spacing, lines)
+                if width > limit:
+                    new = max(size * limit / width, size * 0.4)
+                    _set_size(el, new)
+                    for t in el.iter():
+                        if t is not el and (
+                            t.get("font-size") or "font-size" in t.get("style", "")
+                        ):
+                            _set_size(t, _font_size(t, parents) * new / size)
+        if el.get("id") == "qr" and qr_text and el in parents:
+            parent = parents[el]
+            parent.insert(list(parent).index(el), _qr(el, qr_text))
+            parent.remove(el)
+    return ET.tostring(root, encoding="utf-8", xml_declaration=True)
+
+
+def to_pdf(svg_bytes: bytes) -> bytes:
+    return cairosvg.svg2pdf(bytestring=svg_bytes, unsafe=False)
+
+
+# --- Layout ------------------------------------------------------------------
+
+
+def _crop_marks() -> PageObject:
+    w, h = A4_LANDSCAPE
+    svg = (
+        f'<svg xmlns="{SVG_NS}" width="{w}pt" height="{h}pt" viewBox="0 0 {w} {h}">'
+        f'<g stroke="#9ca3af" stroke-width="0.5">'
+        f'<line x1="{w / 2}" y1="0" x2="{w / 2}" y2="14"/>'
+        f'<line x1="{w / 2}" y1="{h - 14}" x2="{w / 2}" y2="{h}"/></g></svg>'
+    )
+    return PdfReader(BytesIO(to_pdf(svg.encode()))).pages[0]
+
+
+def _sheet(slots: list[bytes | None], marks: PageObject) -> PageObject:
+    w, h = A4_LANDSCAPE
+    page = PageObject.create_blank_page(width=w, height=h)
+    for i, pdf in enumerate(slots):
+        if pdf is None:
+            continue
+        src = PdfReader(BytesIO(pdf)).pages[0]
+        sw, sh = float(src.mediabox.width), float(src.mediabox.height)
+        scale = min((w / 2) / sw, h / sh)
+        tx = i * (w / 2) + ((w / 2) - sw * scale) / 2
+        ty = (h - sh * scale) / 2
+        page.merge_transformed_page(src, Transformation().scale(scale).translate(tx, ty))
+    page.merge_page(marks)
+    return page
+
+
+def sample_people(conference: Conference) -> list[ConferencePerson]:
+    """Two people to preview a design with: from the list, or made up."""
+    from .models import BadgeRole
+
+    real = list(conference.people.select_related("role", "registration")[:2])
+    if len(real) == 2:
+        return real
+    role = BadgeRole.objects.order_by("order").first() or BadgeRole(name="Guest", colour="#b91c1c")
+    sample = ConferencePerson(
+        conference=conference,
+        role=role,
+        name="Prof. Dr. Firstname Lastname",
+        designation="Vice Chancellor",
+        affiliation="University of Somewhere, Kathmandu",
+        country="Nepal",
+        paper_id="IA-01",
+        paper_title="A sample paper title for the preview",
+    )
+    return (real + [sample, sample])[:2]
+
+
+def badges_pdf(conference: Conference, people: list[ConferencePerson]) -> bytes:
+    """Two A5 badges per A4 page; each front page is followed by its back page, with the
+    two badges swapped so that each back lands behind its front when printed double-sided."""
+    front = template_text(conference.badge_front, "badge-front.svg")
+    back = template_text(conference.badge_back, "badge-back.svg")
+    cache: dict[bytes, bytes] = {}
+
+    def render(svg: str, person: ConferencePerson) -> bytes:
+        filled = fill(svg, context(person), qr_text=person.code)
+        if filled not in cache:
+            cache[filled] = to_pdf(filled)
+        return cache[filled]
+
+    marks = _crop_marks()
+    out = PdfWriter()
+    for i in range(0, len(people), 2):
+        pair = people[i : i + 2]
+        fronts = [render(front, p) for p in pair] + [None] * (2 - len(pair))
+        backs = [render(back, p) for p in pair] + [None] * (2 - len(pair))
+        out.add_page(_sheet(fronts, marks))
+        out.add_page(_sheet([backs[1], backs[0]], marks))
+    buf = BytesIO()
+    out.write(buf)
+    return buf.getvalue()
