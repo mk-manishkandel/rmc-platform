@@ -54,9 +54,10 @@ class ProgramInline(Inline):
 
 PAPERS = RowsWidget(
     [
-        ("Paper ID", "optional", "6.5rem"),
-        ("Presenter", "Who presents", "17%"),
-        ("Authors", "if more than the presenter", "22%"),
+        ("Paper ID", "optional", "5.5rem"),
+        ("Presenter", "Who presents", "13%"),
+        ("Authors", "if more than the presenter", "18%"),
+        ("Country", "e.g. Nepal", "7rem"),
         ("Title", "Paper title", ""),
     ],
     item="paper",

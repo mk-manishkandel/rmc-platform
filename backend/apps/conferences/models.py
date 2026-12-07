@@ -211,20 +211,27 @@ class Session(Ordered):
         return f"{self.number} {self.title}"
 
     def paper_rows(self) -> list[list[str]]:
-        """[authors, title, id, presenter] for each line "ID | Presenter | Authors | Title"."""
+        """[authors, title, id, presenter, country] for each paper line.
+
+        Lines are "ID | Presenter | Authors | Country | Title"; older lines
+        without some of the columns are still read.
+        """
         rows = []
         for line in lines(self.papers):
             parts = split_row(line)
-            if len(parts) >= 4:
-                pid, presenter, authors = parts[:3]
-                title = " | ".join(parts[3:])
-            elif len(parts) == 3:  # older lines: ID | Authors | Title
+            country = ""
+            if len(parts) >= 5:
+                pid, presenter, authors, country = parts[:4]
+                title = " | ".join(parts[4:])
+            elif len(parts) == 4:  # before the Country column
+                pid, presenter, authors, title = parts
+            elif len(parts) == 3:  # ID | Authors | Title
                 pid, presenter, authors, title = parts[0], "", parts[1], parts[2]
             elif len(parts) == 2:
                 pid, presenter, authors, title = "", "", parts[0], parts[1]
             else:
                 pid, presenter, authors, title = "", "", "", parts[0]
-            rows.append([authors, title, pid, presenter])
+            rows.append([authors, title, pid, presenter, country])
         return rows
 
 

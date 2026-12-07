@@ -59,8 +59,8 @@ def test_papers_and_panellists_are_typed_one_per_line(client):
     conf.panels.create(title="Panel", members="Dr. A | Uni X\nMr. B")
     d = client.get("/api/v1/conferences/bicic-2027/").json()
     assert d["sessions"][0]["papers"] == [
-        ["Sita Sharma, Ram Thapa", "A study of AI", "IA-01", "Sita Sharma"],
-        ["", "No ID or co-authors", "", "Ram Thapa"],
+        ["Sita Sharma, Ram Thapa", "A study of AI", "IA-01", "Sita Sharma", ""],
+        ["", "No ID or co-authors", "", "Ram Thapa", ""],
     ]
     assert d["panels"][0]["members"] == [
         {"name": "Dr. A", "affiliation": "Uni X"},
@@ -126,7 +126,7 @@ def test_session_papers_use_the_table_editor(admin_client, settings):
 def test_archive_papers_got_a_presenter(client):
     """Migration 0004: one listed name becomes the presenter; lists keep all authors."""
     s26 = client.get("/api/v1/conferences/bicic-2026/").json()["sessions"][0]["papers"][0]
-    assert s26[2:] == ["IA-01", "Vishranti Raut"]
+    assert s26[2:4] == ["IA-01", "Vishranti Raut"]
     p25 = [
         p
         for s in client.get("/api/v1/conferences/bicic-2025/").json()["sessions"]
@@ -146,3 +146,26 @@ def test_2026_papers_have_full_author_lists(client):
     assert papers["IA-01"][0] == "Vishranti Raut, Gaurangi Munje and Gaurav Pandey"
     assert papers["IA-01"][3] == "Vishranti Raut"
     assert sum(1 for p in papers.values() if p[0]) == 48
+
+
+def test_country_column(client):
+    conf = make()
+    Session.objects.create(
+        conference=conf,
+        number="I-A",
+        title="AI",
+        when="Day 1",
+        papers="IA-01 | Sita Sharma |  | Nepal, India | A study of AI",
+    )
+    d = client.get("/api/v1/conferences/bicic-2027/").json()
+    assert d["sessions"][0]["papers"] == [
+        ["", "A study of AI", "IA-01", "Sita Sharma", "Nepal, India"]
+    ]
+    papers = {
+        p[2]: p
+        for s in client.get("/api/v1/conferences/bicic-2026/").json()["sessions"]
+        for p in s["papers"]
+    }
+    assert papers["IA-01"][4] == "India"
+    assert all(p[4] for p in papers.values())
+    assert sum(1 for p in papers.values() if p[4] == "Nepal, India") == 2
