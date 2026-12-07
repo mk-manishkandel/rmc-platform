@@ -126,7 +126,7 @@ def test_session_papers_use_the_table_editor(admin_client, settings):
 def test_archive_papers_got_a_presenter(client):
     """Migration 0004: one listed name becomes the presenter; lists keep all authors."""
     s26 = client.get("/api/v1/conferences/bicic-2026/").json()["sessions"][0]["papers"][0]
-    assert s26 == ["", s26[1], "IA-01", "Vishranti Raut"]
+    assert s26[2:] == ["IA-01", "Vishranti Raut"]
     p25 = [
         p
         for s in client.get("/api/v1/conferences/bicic-2025/").json()["sessions"]
@@ -135,3 +135,14 @@ def test_archive_papers_got_a_presenter(client):
     multi = [p for p in p25 if " and " in p[0] or "," in p[0]]
     assert multi and all(p[3] and p[0].startswith(p[3]) for p in multi)
     assert all(p[3] for p in p25)
+
+
+def test_2026_papers_have_full_author_lists(client):
+    papers = {
+        p[2]: p
+        for s in client.get("/api/v1/conferences/bicic-2026/").json()["sessions"]
+        for p in s["papers"]
+    }
+    assert papers["IA-01"][0] == "Vishranti Raut, Gaurangi Munje and Gaurav Pandey"
+    assert papers["IA-01"][3] == "Vishranti Raut"
+    assert sum(1 for p in papers.values() if p[0]) == 48
