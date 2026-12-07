@@ -1,0 +1,121 @@
+/** Conference registration: shapes from /api/v1/conferences/<slug>/registration/ and /registrations/. */
+
+export type RegStatus =
+  | "review"
+  | "revision"
+  | "rejected"
+  | "payment_due"
+  | "payment_review"
+  | "confirmed"
+  | "withdrawn";
+
+export type Fee = {
+  id: number;
+  name: string;
+  description: string;
+  amount: string;
+  currency: string;
+  price: string;
+  presentsPaper: boolean;
+};
+
+export type PaymentMethod = {
+  id: number;
+  name: string;
+  qr: string;
+  details: string[];
+  instructions: string;
+};
+
+export type RegistrationInfo = {
+  slug: string;
+  short: string;
+  name: string;
+  dates: string;
+  open: boolean;
+  note: string;
+  abstractDeadline: string | null;
+  abstractClosed: boolean;
+  abstractWords: number;
+  fullPaper: boolean;
+  topics: string[];
+  fees: Fee[];
+  mine: number | null;
+};
+
+export type Registration = {
+  id: number;
+  reference: string;
+  status: RegStatus;
+  statusLabel: string;
+  createdAt: string;
+  conference: {
+    slug: string;
+    short: string;
+    name: string;
+    dates: string;
+    fullPaper: boolean;
+    abstractWords: number;
+    topics: string[];
+  };
+  category: Fee;
+  price: string;
+  presentsPaper: boolean;
+  phone: string;
+  affiliation: string;
+  designation: string;
+  country: string;
+  mode: "in_person" | "online";
+  track: string;
+  title: string;
+  presenter: string;
+  authors: string;
+  keywords: string;
+  abstract: string;
+  paperId: string;
+  note: string;
+  methods: PaymentMethod[];
+  payment: {
+    method: string;
+    transactionId: string;
+    receipt: string;
+    receiptUrl: string;
+    paidAt: string | null;
+    confirmedAt: string | null;
+  };
+  fullPaper: { name: string; url: string };
+  canEdit: boolean;
+  canPay: boolean;
+  canUploadPaper: boolean;
+  canWithdraw: boolean;
+};
+
+export type RegistrationSummary = {
+  id: number;
+  reference: string;
+  status: RegStatus;
+  statusLabel: string;
+  conference: string;
+  category: string;
+  title: string;
+  createdAt: string;
+};
+
+export const REG_TONE: Record<RegStatus, string> = {
+  review: "bg-sky-50 text-sky-800",
+  revision: "bg-orange-50 text-orange-800",
+  rejected: "bg-red-50 text-red-800",
+  payment_due: "bg-amber-50 text-amber-800",
+  payment_review: "bg-sky-50 text-sky-800",
+  confirmed: "bg-emerald-50 text-emerald-800",
+  withdrawn: "bg-slate-100 text-slate-500",
+};
+
+/** What the participant should do next, if anything. */
+export const REG_NEXT: Partial<Record<RegStatus, string>> = {
+  revision: "The committee asked for changes. Update your abstract.",
+  payment_due: "Pay the registration fee and upload your receipt.",
+};
+
+export const wordCount = (s: string) =>
+  s.trim() ? s.trim().split(/\s+/).length : 0;

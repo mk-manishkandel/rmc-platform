@@ -4,12 +4,13 @@ import {
   ArrowLeft,
   ArrowRight,
   CalendarDays,
+  ClipboardPen,
   ExternalLink,
   FileText,
   MapPin,
 } from "lucide-react";
 import { Avatar, PersonCard } from "@/components/conference-bits";
-import { Container } from "@/components/ui";
+import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
 import { type Session, photoUrl } from "@/lib/conferences";
 
@@ -176,6 +177,17 @@ export default async function ConferencePage({ params }: Props) {
               {conf.venue}
             </span>
           </p>
+          {conf.registrationOpen && (
+            <div className="mt-6 flex flex-wrap items-center gap-3">
+              <ButtonLink href={`/conferences/${conf.slug}/register`}>
+                <ClipboardPen className="size-4" aria-hidden /> Register /
+                submit abstract
+              </ButtonLink>
+              <span className="text-sm text-slate-600">
+                Registration is open.
+              </span>
+            </div>
+          )}
           <dl className="mt-10 grid grid-cols-2 border-t border-slate-200 pt-6 sm:grid-cols-4">
             {conf.stats.map(([value, label]) => (
               <div

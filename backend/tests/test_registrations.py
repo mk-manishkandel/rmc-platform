@@ -1,0 +1,236 @@
+from datetime import date, timedelta
+
+import pytest
+from django.core import mail
+from django.core.files.uploadedfile import SimpleUploadedFile
+
+from apps.conferences.models import Conference, FeeCategory, PaymentMethod, Registration
+
+S = Registration.Status
+PNG = b"\x89PNG\r\n\x1a\n" + b"0" * 200
+DOCX = b"PK\x03\x04" + b"0" * 200
+
+
+@pytest.fixture(autouse=True)
+def media(settings, tmp_path):
+    settings.MEDIA_ROOT = tmp_path
+    settings.STORAGES = settings.STORAGES | {
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+    }
+
+
+@pytest.fixture
+def conf(db):
+    c = Conference.objects.create(
+        status=Conference.Status.PUBLISHED,
+        slug="bicic-2099",
+        edition="9th",
+        name="Test",
+        short="BICIC 2099",
+        start_date=date(2099, 11, 1),
+        dates="1 Nov 2099",
+        venue="BIC",
+        theme="T",
+        summary="S",
+        topics="Finance\nIT",
+        registration_open=True,
+        abstract_words=50,
+        full_paper=True,
+        notify_email="rmc@example.com",
+    )
+    qr = PaymentMethod.objects.create(name="Fonepay QR", account_details="Account: BIC")
+    presenter = FeeCategory.objects.create(
+        conference=c, name="Nepali presenter", amount=2000, currency="NPR"
+    )
+    presenter.payment_methods.add(qr)
+    attendee = FeeCategory.objects.create(
+        conference=c, name="Attendee", amount=1000, presents_paper=False
+    )
+    attendee.payment_methods.add(qr)
+    FeeCategory.objects.create(conference=c, name="Guest", amount=0, presents_paper=False)
+    return c
+
+
+@pytest.fixture
+def user(django_user_model):
+    return django_user_model.objects.create_user(
+        email="p@example.com", password="x-Strong-1", given_name="Asha", family_name="Rai"
+    )
+
+
+@pytest.fixture
+def api(client, user):
+    client.force_login(user)
+    return client
+
+
+def fee(conf, name):
+    return conf.fees.get(name=name).pk
+
+
+def register(api, conf, name="Nepali presenter", **extra):
+    body = {
+        "category": fee(conf, name),
+        "phone": "+9779812345678",
+        "affiliation": "BIC",
+        "country": "np",
+        "mode": "in_person",
+        "track": "Finance",
+        "title": "A paper",
+        "presenter": "Asha Rai",
+        "authors": "Asha Rai and Ram Thapa",
+        "abstract": "word " * 40,
+        **extra,
+    }
+    return api.post(
+        f"/api/v1/conferences/{conf.slug}/register/", body, content_type="application/json"
+    )
+
+
+def test_info_is_public_and_lists_open_fees(client, conf):
+    r = client.get(f"/api/v1/conferences/{conf.slug}/registration/")
+    assert r.status_code == 200
+    data = r.json()
+    assert data["open"] and data["mine"] is None and data["topics"] == ["Finance", "IT"]
+    assert [f["price"] for f in data["fees"]] == ["NPR 2,000", "NPR 1,000", "Free"]
+    assert client.get(f"/api/v1/conferences/{conf.slug}/").json()["registrationOpen"] is True
+
+
+def test_drafts_only_for_staff(client, conf, admin_user):
+    conf.status = Conference.Status.DRAFT
+    conf.save()
+    assert client.get(f"/api/v1/conferences/{conf.slug}/registration/").status_code == 404
+    client.force_login(admin_user)
+    assert client.get(f"/api/v1/conferences/{conf.slug}/registration/").status_code == 200
+
+
+def test_login_required_and_open_required(client, conf, user):
+    assert register(client, conf).status_code in (401, 403)
+    client.force_login(user)
+    conf.registration_open = False
+    conf.save()
+    assert register(client, conf).status_code == 403
+
+
+def test_presenter_full_flow(api, conf, admin_client, django_capture_on_commit_callbacks):
+    with django_capture_on_commit_callbacks(execute=True):
+        r = register(api, conf)
+    assert r.status_code == 201, r.content
+    reg = Registration.objects.get()
+    assert reg.status == S.REVIEW and reg.reference == "BICIC2099-001"
+    assert reg.country == "NP" and str(reg.amount) == "2000.00"
+    assert {m.to[0] for m in mail.outbox} == {"p@example.com", "rmc@example.com"}
+    # One registration each.
+    assert register(api, conf).status_code == 400
+
+    # Committee asks for changes; the participant edits and it goes back to review.
+    reg.note = "Shorten the title."
+    reg.save()
+    from apps.conferences import registrations as flow
+
+    flow.set_status(reg, S.REVISION)
+    assert "Shorten the title." in mail.outbox[-1].body
+    r = api.patch(
+        f"/api/v1/registrations/{reg.pk}/", {"title": "Shorter"}, content_type="application/json"
+    )
+    assert r.status_code == 200 and r.json()["status"] == "review"
+
+    # Accept with the admin action: payment is due.
+    r = admin_client.post(
+        "/admin/conferences/registration/",
+        {"action": "accept_abstracts", "_selected_action": [reg.pk]},
+    )
+    reg.refresh_from_db()
+    assert reg.status == S.PAYMENT_DUE
+    data = api.get(f"/api/v1/registrations/{reg.pk}/").json()
+    assert data["canPay"] and data["methods"][0]["details"] == ["Account: BIC"]
+    assert not data["canEdit"]
+
+    # Pay: receipt upload.
+    method = data["methods"][0]["id"]
+    receipt = SimpleUploadedFile("receipt.png", PNG, content_type="image/png")
+    r = api.post(
+        f"/api/v1/registrations/{reg.pk}/payment/",
+        {"method": method, "transaction_id": "FP123", "file": receipt},
+    )
+    assert r.status_code == 200, r.content
+    reg.refresh_from_db()
+    assert reg.status == S.PAYMENT_REVIEW and reg.receipt_name == "receipt.png"
+    assert api.get(f"/api/v1/registrations/{reg.pk}/files/receipt").status_code == 200
+
+    # Full paper is optional and allowed now.
+    paper = SimpleUploadedFile("paper.docx", DOCX)
+    r = api.post(f"/api/v1/registrations/{reg.pk}/paper/", {"file": paper})
+    assert r.status_code == 200 and r.json()["fullPaper"]["name"] == "paper.docx"
+
+    # Verify the payment.
+    admin_client.post(
+        "/admin/conferences/registration/",
+        {"action": "verify_payments", "_selected_action": [reg.pk]},
+    )
+    reg.refresh_from_db()
+    assert reg.status == S.CONFIRMED and reg.confirmed_at
+    assert "confirmed" in mail.outbox[-1].subject
+
+
+def test_abstract_checks(api, conf):
+    r = register(api, conf, abstract="word " * 51)
+    assert r.status_code == 400 and "limit is 50" in r.json()["abstract"][0]
+    r = register(api, conf, title="")
+    assert r.status_code == 400 and "title" in r.json()
+    conf.abstract_deadline = date.today() - timedelta(days=1)
+    conf.save()
+    r = register(api, conf)
+    assert r.status_code == 400 and "deadline" in r.json()["detail"]
+
+
+def test_attendee_pays_straight_away_and_free_is_confirmed(api, conf, client, django_user_model):
+    r = register(api, conf, name="Attendee", title="", abstract="")
+    assert r.status_code == 201 and r.json()["status"] == "payment_due"
+    assert r.json()["title"] == ""  # no paper fields kept for attendees
+    other = django_user_model.objects.create_user(email="o@example.com", password="x-Strong-1")
+    client.force_login(other)
+    r = register(client, conf, name="Guest")
+    assert r.json()["status"] == "confirmed"
+
+
+def test_bad_receipt_and_others_files(api, conf, client, django_user_model):
+    reg_id = register(api, conf, name="Attendee").json()["id"]
+    method = PaymentMethod.objects.get().pk
+    fake = SimpleUploadedFile("receipt.png", b"not an image")
+    r = api.post(
+        f"/api/v1/registrations/{reg_id}/payment/",
+        {"method": method, "transaction_id": "X", "file": fake},
+    )
+    assert r.status_code == 400
+    ok = SimpleUploadedFile("receipt.png", PNG)
+    api.post(
+        f"/api/v1/registrations/{reg_id}/payment/",
+        {"method": method, "transaction_id": "X", "file": ok},
+    )
+    other = django_user_model.objects.create_user(email="o@example.com", password="x-Strong-1")
+    client.force_login(other)
+    assert client.get(f"/api/v1/registrations/{reg_id}/").status_code == 404
+    assert client.get(f"/api/v1/registrations/{reg_id}/files/receipt").status_code == 404
+
+
+def test_full_paper_switched_off(api, conf):
+    conf.full_paper = False
+    conf.save()
+    reg = Registration.objects.get(pk=register(api, conf).json()["id"])
+    from apps.conferences import registrations as flow
+
+    flow.set_status(reg, S.PAYMENT_DUE)
+    assert not api.get(f"/api/v1/registrations/{reg.pk}/").json()["canUploadPaper"]
+    paper = SimpleUploadedFile("paper.docx", DOCX)
+    assert api.post(f"/api/v1/registrations/{reg.pk}/paper/", {"file": paper}).status_code == 403
+
+
+def test_admin_status_change_emails(admin_client, api, conf):
+    reg = Registration.objects.get(pk=register(api, conf).json()["id"])
+    assert admin_client.get("/admin/conferences/registration/").status_code == 200
+    url = f"/admin/conferences/registration/{reg.pk}/change/"
+    page = admin_client.get(url)
+    assert page.status_code == 200 and b"Asha Rai | Asha Rai and Ram Thapa | Nepal" in page.content
+    assert admin_client.get("/admin/conferences/paymentmethod/").status_code == 200
+    assert admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/").status_code == 200

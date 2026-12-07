@@ -88,6 +88,29 @@ class Conference(TimeStampedModel):
         blank=True, help_text="Page on the college website this information comes from."
     )
 
+    # Registration (participants register, submit an abstract and pay online).
+    registration_open = models.BooleanField(
+        default=False,
+        help_text="Show the Register button and accept new registrations.",
+    )
+    registration_note = models.TextField(
+        blank=True, help_text="Shown at the top of the registration form, e.g. key dates."
+    )
+    abstract_deadline = models.DateField(
+        null=True, blank=True, help_text="Last day for abstracts. Leave empty for no deadline."
+    )
+    abstract_words = models.PositiveSmallIntegerField("Abstract word limit", default=300)
+    full_paper = models.BooleanField(
+        "Collect full papers",
+        default=False,
+        help_text="Let accepted authors upload their full paper (optional for them).",
+    )
+    notify_email = models.EmailField(
+        "Notify email",
+        blank=True,
+        help_text="New abstracts and payments are emailed here. Empty: the RMC address.",
+    )
+
     class Meta:
         ordering = ["-start_date"]
 
@@ -298,3 +321,159 @@ class Document(Ordered):
         if self.file:
             return f"/api/media/conferences/{Path(self.file.name).name}"
         return self.url
+
+
+# ---------------------------------------------------------------------------
+# Registration: fee categories, payment methods and participants' registrations.
+
+
+class PaymentMethod(TimeStampedModel):
+    """A way to pay (e.g. a Fonepay QR). Reused across conferences and fee categories."""
+
+    name = models.CharField(max_length=120, help_text="e.g. Fonepay QR (Nabil Bank)")
+    qr = models.ImageField(
+        "QR code",
+        upload_to="conferences/",
+        blank=True,
+        validators=[FileExtensionValidator(IMAGE_EXTS), validate_image],
+    )
+    account_details = models.TextField(
+        blank=True,
+        help_text="One per line, e.g. Account name: Boston International College",
+    )
+    instructions = models.TextField(
+        blank=True, help_text="Shown with the QR, e.g. write your reference in the remarks."
+    )
+    is_active = models.BooleanField("Active", default=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class FeeCategory(Ordered):
+    conference = models.ForeignKey(Conference, on_delete=models.CASCADE, related_name="fees")
+    name = models.CharField(max_length=120, help_text="e.g. Nepali faculty presenter")
+    description = models.CharField(max_length=250, blank=True)
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    currency = models.CharField(max_length=10, default="NPR")
+    presents_paper = models.BooleanField(
+        "Presenter",
+        default=True,
+        help_text="Submits an abstract for review. Untick for attendees, who pay straight away.",
+    )
+    payment_methods = models.ManyToManyField(PaymentMethod, blank=True, related_name="fees")
+    is_active = models.BooleanField("Open", default=True)
+
+    class Meta(Ordered.Meta):
+        verbose_name = "fee category"
+        verbose_name_plural = "registration fees"
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.price})"
+
+    @property
+    def price(self) -> str:
+        n = int(self.amount) if self.amount == int(self.amount) else self.amount
+        return f"{self.currency} {n:,}" if self.amount else "Free"
+
+
+def private_upload(instance, filename: str) -> str:
+    """Receipts and papers are private: a random name in a folder that is never served."""
+    import uuid
+
+    ext = Path(filename).suffix.lower()[:8]
+    return f"registrations/{uuid.uuid4().hex}{ext}"
+
+
+class Registration(TimeStampedModel):
+    class Status(models.TextChoices):
+        REVIEW = "review", "Abstract under review"
+        REVISION = "revision", "Changes requested"
+        REJECTED = "rejected", "Abstract not accepted"
+        PAYMENT_DUE = "payment_due", "Awaiting payment"
+        PAYMENT_REVIEW = "payment_review", "Payment being verified"
+        CONFIRMED = "confirmed", "Confirmed"
+        WITHDRAWN = "withdrawn", "Withdrawn"
+
+    class Mode(models.TextChoices):
+        IN_PERSON = "in_person", "In person"
+        ONLINE = "online", "Online"
+
+    conference = models.ForeignKey(
+        Conference, on_delete=models.PROTECT, related_name="registrations"
+    )
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="conference_registrations"
+    )
+    category = models.ForeignKey(FeeCategory, on_delete=models.PROTECT, related_name="+")
+    reference = models.CharField(max_length=30, unique=True, null=True, blank=True)
+    status = models.CharField(max_length=20, choices=Status.choices, db_index=True)
+
+    # Participant
+    phone = models.CharField(max_length=40)
+    affiliation = models.CharField(max_length=255)
+    designation = models.CharField(max_length=150, blank=True)
+    country = models.CharField(max_length=2, help_text="ISO code")
+    mode = models.CharField(max_length=12, choices=Mode.choices, default=Mode.IN_PERSON)
+
+    # Paper (presenters)
+    paper_id = models.CharField(
+        "Paper ID", max_length=20, blank=True, help_text="ID in the programme, e.g. IA-01"
+    )
+    track = models.CharField(max_length=200, blank=True)
+    title = models.CharField(max_length=500, blank=True)
+    presenter = models.CharField(max_length=200, blank=True)
+    authors = models.CharField(max_length=500, blank=True, help_text="All authors, e.g. A, B and C")
+    keywords = models.CharField(max_length=300, blank=True)
+    abstract = models.TextField(blank=True)
+    full_paper = models.FileField(upload_to=private_upload, blank=True, max_length=255)
+    full_paper_name = models.CharField(max_length=255, blank=True)
+
+    # Payment
+    amount = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    currency = models.CharField(max_length=10, default="NPR")
+    payment_method = models.ForeignKey(
+        PaymentMethod, on_delete=models.SET_NULL, null=True, blank=True, related_name="+"
+    )
+    transaction_id = models.CharField("Transaction ID", max_length=100, blank=True)
+    receipt = models.FileField(upload_to=private_upload, blank=True, max_length=255)
+    receipt_name = models.CharField(max_length=255, blank=True)
+    paid_at = models.DateTimeField("Receipt sent", null=True, blank=True)
+    confirmed_at = models.DateTimeField(null=True, blank=True)
+
+    # Committee
+    note = models.TextField(
+        "Message to participant",
+        blank=True,
+        help_text="Shown on their dashboard and sent by email when you change the status.",
+    )
+    internal_notes = models.TextField(blank=True, help_text="Only staff see this.")
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(fields=["conference", "user"], name="one_registration_each")
+        ]
+
+    def __str__(self) -> str:
+        return self.reference or f"Registration {self.pk}"
+
+    @property
+    def price(self) -> str:
+        n = int(self.amount) if self.amount == int(self.amount) else self.amount
+        return f"{self.currency} {n:,}" if self.amount else "Free"
+
+    @property
+    def presents(self) -> bool:
+        return self.category.presents_paper
+
+    def session_line(self) -> str:
+        """The line to paste into a session's papers: ID | Presenter | Authors | Country | Title."""
+        from apps.core.countries import COUNTRIES
+
+        authors = "" if self.authors.strip() == self.presenter.strip() else self.authors
+        country = COUNTRIES.get(self.country, "")
+        return " | ".join([self.paper_id, self.presenter, authors, country, self.title])

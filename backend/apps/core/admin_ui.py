@@ -39,6 +39,15 @@ def new_messages_badge(request) -> str:
     return str(n) if n else ""
 
 
+def registrations_badge(request) -> str:
+    """Abstracts to review and receipts to verify."""
+    from apps.conferences.models import Registration
+
+    S = Registration.Status
+    n = Registration.objects.filter(status__in=[S.REVIEW, S.PAYMENT_REVIEW]).count()
+    return str(n) if n else ""
+
+
 def navigation(request) -> list[dict]:
     """Sidebar grouped by task rather than by Django app."""
     link = reverse_lazy
@@ -125,6 +134,19 @@ def navigation(request) -> list[dict]:
                     "icon": "event",
                     "link": link("admin:conferences_conference_changelist"),
                     "permission": _perm("conferences.view_conference"),
+                },
+                {
+                    "title": "Registrations",
+                    "icon": "how_to_reg",
+                    "link": link("admin:conferences_registration_changelist"),
+                    "permission": _perm("conferences.view_registration"),
+                    "badge": "apps.core.admin_ui.registrations_badge",
+                },
+                {
+                    "title": "Payment methods",
+                    "icon": "qr_code_2",
+                    "link": link("admin:conferences_paymentmethod_changelist"),
+                    "permission": _perm("conferences.view_paymentmethod"),
                 },
             ],
         },

@@ -6,7 +6,12 @@ import { ArrowRight, FilePlus2, Inbox, Settings } from "lucide-react";
 import { NEXT_STEP, StatusBadge } from "@/components/submissions/status";
 import { Alert, ButtonLink, Container } from "@/components/ui";
 import { api, goToLogin } from "@/lib/client";
-import { formatDate } from "@/lib/format";
+import { cn, formatDate } from "@/lib/format";
+import {
+  REG_NEXT,
+  REG_TONE,
+  type RegistrationSummary,
+} from "@/lib/registrations";
 import type { SubmissionSummary } from "@/lib/types";
 
 type Me = {
@@ -20,14 +25,17 @@ type Me = {
 export default function DashboardPage() {
   const [me, setMe] = useState<Me | null>(null);
   const [subs, setSubs] = useState<SubmissionSummary[] | null>(null);
+  const [regs, setRegs] = useState<RegistrationSummary[]>([]);
   const [error, setError] = useState("");
 
   useEffect(() => {
     (async () => {
-      const [m, s] = await Promise.all([
+      const [m, s, r] = await Promise.all([
         api<Me>("GET", "/me/"),
         api<SubmissionSummary[]>("GET", "/submissions/"),
+        api<RegistrationSummary[]>("GET", "/registrations/"),
       ]);
+      if (r.ok) setRegs(r.data);
       if (!m.ok && (m.status === 401 || m.status === 403)) return goToLogin();
       if (m.ok) setMe(m.data);
       if (s.ok) setSubs(s.data);
@@ -74,6 +82,68 @@ export default function DashboardPage() {
           </ButtonLink>
         </div>
       </div>
+
+      {regs.some((r) => REG_NEXT[r.status]) && (
+        <div className="mt-8 space-y-2">
+          {regs
+            .filter((r) => REG_NEXT[r.status])
+            .map((r) => (
+              <Link
+                key={r.id}
+                href={`/dashboard/registrations/${r.id}`}
+                className="flex items-center justify-between gap-4 rounded-lg border border-orange-200 bg-orange-50/60 px-4 py-3 text-sm hover:bg-orange-50"
+              >
+                <span>
+                  <span className="font-medium text-slate-900">
+                    {r.conference} · {r.reference}
+                  </span>
+                  <span className="block text-slate-700">
+                    {REG_NEXT[r.status]}
+                  </span>
+                </span>
+                <ArrowRight
+                  className="size-4 shrink-0 text-slate-500"
+                  aria-hidden
+                />
+              </Link>
+            ))}
+        </div>
+      )}
+
+      {regs.length > 0 && (
+        <section className="mt-10">
+          <h2 className="font-semibold text-slate-900">
+            My conference registrations
+          </h2>
+          <ul className="mt-4 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200">
+            {regs.map((r) => (
+              <li key={r.id}>
+                <Link
+                  href={`/dashboard/registrations/${r.id}`}
+                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-sm hover:bg-slate-50/60"
+                >
+                  <span className="min-w-0">
+                    <span className="font-medium text-slate-900">
+                      {r.title || r.category}
+                    </span>
+                    <span className="block text-xs text-slate-500">
+                      {r.conference} · {r.reference} · {r.category}
+                    </span>
+                  </span>
+                  <span
+                    className={cn(
+                      "rounded-full px-2.5 py-0.5 text-xs font-medium",
+                      REG_TONE[r.status],
+                    )}
+                  >
+                    {r.statusLabel}
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       {needsAction.length > 0 && (
         <div className="mt-8 space-y-2">

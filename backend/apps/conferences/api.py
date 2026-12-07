@@ -84,6 +84,7 @@ def detail(c: Conference) -> dict:
             {"label": d.label, "note": d.note, "href": d.href} for d in c.documents.all()
         ],
         "source": c.source,
+        "registrationOpen": c.registration_open,
     }
     return data
 

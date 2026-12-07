@@ -80,6 +80,8 @@ export type Conference = ConferenceSummary & {
   /** Official documents (proceedings, schedule) on the college website. */
   materials?: { label: string; note: string; href: string }[];
   source: string;
+  /** Participants can register (and submit an abstract) online. */
+  registrationOpen?: boolean;
 };
 
 export const photoUrl = (file: string) => `/api/media/conferences/${file}`;

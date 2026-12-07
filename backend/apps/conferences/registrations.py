@@ -1,0 +1,163 @@
+"""Registration workflow: abstract → review → payment → confirmed, with emails.
+
+presenter:  review ⇄ revision → payment_due → payment_review → confirmed
+                   ↘ rejected                ↖ (receipt not verified)
+attendee:   payment_due → payment_review → confirmed
+free fee:   acceptance (or registering, for attendees) confirms at once.
+"""
+
+import re
+
+from django.conf import settings
+from django.db import transaction
+from django.utils import timezone
+
+from apps.submissions.tasks import send_email
+
+from .models import Registration
+
+S = Registration.Status
+
+
+def after_acceptance(reg: Registration) -> str:
+    return S.PAYMENT_DUE if reg.amount > 0 else S.CONFIRMED
+
+
+def next_reference(reg: Registration) -> str:
+    prefix = re.sub(r"[^A-Z0-9]", "", reg.conference.short.upper())[:16] or "REG"
+    n = Registration.objects.filter(conference=reg.conference, reference__isnull=False).count()
+    while True:
+        n += 1
+        ref = f"{prefix}-{n:03d}"
+        if not Registration.objects.filter(reference=ref).exists():
+            return ref
+
+
+@transaction.atomic
+def create(reg: Registration) -> Registration:
+    """Save a new registration made by a participant."""
+    cat = reg.category
+    reg.amount, reg.currency = cat.amount, cat.currency
+    reg.status = S.REVIEW if cat.presents_paper else after_acceptance(reg)
+    if reg.status == S.CONFIRMED:
+        reg.confirmed_at = timezone.now()
+    reg.save()
+    reg.reference = next_reference(reg)
+    reg.save(update_fields=["reference"])
+    transaction.on_commit(lambda: notify_participant(reg, "received"))
+    transaction.on_commit(
+        lambda: notify_committee(reg, "New abstract" if cat.presents_paper else "New registration")
+    )
+    return reg
+
+
+def set_status(reg: Registration, new: str, *, email: bool = True) -> None:
+    """Move to a new status (admin), stamp times and tell the participant."""
+    old = reg.status
+    if new == old:
+        return
+    if new == S.PAYMENT_DUE and reg.amount <= 0:
+        new = S.CONFIRMED
+    reg.status = new
+    if new == S.CONFIRMED and not reg.confirmed_at:
+        reg.confirmed_at = timezone.now()
+    if new != S.CONFIRMED:
+        reg.confirmed_at = None
+    reg.save()
+    if email:
+        event = "payment_failed" if (old, new) == (S.PAYMENT_REVIEW, S.PAYMENT_DUE) else new
+        notify_participant(reg, event)
+
+
+# --- Email -----------------------------------------------------------------
+
+MESSAGES = {
+    "received": (
+        "Registration received",
+        "Thank you for registering for {conf}.\n\n{next}",
+    ),
+    S.REVISION: (
+        "Changes requested to your abstract",
+        "The committee has asked for changes to your abstract for {conf}. "
+        "Please update it from your dashboard.",
+    ),
+    S.REJECTED: (
+        "Your abstract",
+        "Thank you for your interest in {conf}. We regret that your abstract was not "
+        "accepted this time.",
+    ),
+    S.PAYMENT_DUE: (
+        "Abstract accepted: please pay the registration fee",
+        "Congratulations! Your abstract for {conf} has been accepted.\n\n"
+        "Please pay the registration fee of {price} and upload your receipt from your "
+        "dashboard to confirm your place.",
+    ),
+    "payment_failed": (
+        "We could not verify your payment",
+        "We could not verify the payment you sent for {conf}. Please check the details "
+        "and upload your receipt again from your dashboard.",
+    ),
+    S.CONFIRMED: (
+        "Registration confirmed",
+        "Your registration for {conf} is confirmed. We look forward to seeing you.",
+    ),
+    S.WITHDRAWN: (
+        "Registration withdrawn",
+        "Your registration for {conf} has been withdrawn.",
+    ),
+    S.REVIEW: (
+        "Your abstract is under review",
+        "Your abstract for {conf} is under review. We will email you when there is a decision.",
+    ),
+}
+
+
+def dashboard_url(reg: Registration) -> str:
+    return f"{settings.SITE_URL}/dashboard/registrations/{reg.pk}"
+
+
+def _next_step(reg: Registration) -> str:
+    if reg.status == S.REVIEW:
+        return "The committee will review your abstract and email you the decision."
+    if reg.status == S.PAYMENT_DUE:
+        return (
+            f"Please pay the registration fee of {reg.price} and upload your receipt "
+            "from your dashboard."
+        )
+    return "Your registration is confirmed."
+
+
+def notify_participant(reg: Registration, event: str) -> None:
+    if event not in MESSAGES:
+        return
+    subject, text = MESSAGES[event]
+    body = text.format(conf=reg.conference.short, price=reg.price, next=_next_step(reg))
+    name = reg.user.full_name or "participant"
+    lines = [f"Dear {name},", "", body]
+    if reg.note.strip() and event != "received":
+        lines += ["", "Message from the committee:", reg.note.strip()]
+    lines += [
+        "",
+        f"Reference: {reg.reference}",
+        f"Your registration: {dashboard_url(reg)}",
+        "",
+        f"Research Management Cell, Boston International College\n{settings.SITE_URL}",
+    ]
+    send_email.delay(f"{reg.conference.short}: {subject}", "\n".join(lines), [reg.user.email])
+
+
+def committee_emails(reg: Registration) -> list[str]:
+    return [reg.conference.notify_email or settings.CONTACT_EMAIL]
+
+
+def notify_committee(reg: Registration, what: str) -> None:
+    admin = f"{settings.SITE_URL}/admin/conferences/registration/{reg.pk}/change/"
+    body = (
+        f"{what} for {reg.conference.short}\n\n"
+        f"Reference: {reg.reference}\n"
+        f"Name: {reg.user.get_full_name() or reg.user.email} <{reg.user.email}>\n"
+        f"Category: {reg.category.name} ({reg.price})\n"
+        + (f"Title: {reg.title}\n" if reg.title else "")
+        + f"\nOpen in the admin: {admin}\n"
+    )
+    send_email.delay(f"[{reg.reference}] {what}", body, committee_emails(reg))
