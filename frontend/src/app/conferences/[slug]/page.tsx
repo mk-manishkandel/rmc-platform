@@ -421,9 +421,9 @@ export default async function ConferencePage({ params }: Props) {
 
           {conf.photos && (
             <Section id="photos" title="Photos">
-              <ul className="grid grid-cols-2 gap-3 md:grid-cols-3">
+              <ul className="columns-2 gap-3 md:columns-3">
                 {conf.photos.map((p, n) => (
-                  <li key={p}>
+                  <li key={p} className="mb-3 break-inside-avoid">
                     <a
                       href={photoUrl(p)}
                       target="_blank"
@@ -434,10 +434,8 @@ export default async function ConferencePage({ params }: Props) {
                       <img
                         src={photoUrl(p)}
                         alt={`${conf.short}, photo ${n + 1}`}
-                        width={1280}
-                        height={853}
                         loading="lazy"
-                        className="aspect-[3/2] w-full object-cover transition-transform duration-300 hover:scale-105"
+                        className="h-auto w-full transition-transform duration-300 hover:scale-105"
                       />
                     </a>
                   </li>

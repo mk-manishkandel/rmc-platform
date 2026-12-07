@@ -1645,6 +1645,7 @@ const BICIC_2025: Conference = {
     },
   ],
   team: "Production team: Manish Kandel (design and layout), Pratik Mahato (IT), Nitesh Kumar Singh, Shankhar Bhusal, Bishnu Bahadur Phuyal, Ushnata Pakhrin, Tanisha Khaniya and Sabnam Sunar.",
+  photos: Array.from({ length: 16 }, (_, i) => `bicic-2025-${i + 1}.webp`),
   materials: [
     {
       label: "Conference Proceedings (PDF)",
@@ -1761,6 +1762,7 @@ export const CONFERENCES: Conference[] = [
       { name: "Assoc. Prof. Bijaya Lal Pradhan, PhD" },
       { name: "Assoc. Prof. Namraj Dhami, PhD" },
     ],
+    photos: Array.from({ length: 5 }, (_, i) => `bnrc-2021-${i + 1}.webp`),
     source:
       "https://bostoncollege.edu.np/bic-national-research-conference-2021/",
   },
