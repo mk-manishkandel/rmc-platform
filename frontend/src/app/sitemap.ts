@@ -1,5 +1,6 @@
 import type { MetadataRoute } from "next";
 import { api } from "@/lib/api";
+import { CONFERENCES } from "@/lib/conferences";
 
 export const dynamic = "force-dynamic";
 const SITE = process.env.NEXT_PUBLIC_SITE_URL ?? "https://rmc.bic.edu.np";
@@ -9,6 +10,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${SITE}/` },
     { url: `${SITE}/journals` },
     { url: `${SITE}/about` },
+    { url: `${SITE}/conferences` },
+    ...CONFERENCES.map((c) => ({ url: `${SITE}/conferences/${c.slug}` })),
   ];
   try {
     for (const j of await api.journals()) {

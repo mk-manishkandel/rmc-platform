@@ -9,6 +9,7 @@ const GROUPS = [
     label: "RMC",
     links: [
       { href: "/about", label: "About RMC" },
+      { href: "/conferences", label: "Conferences" },
       { href: "/contact", label: "Contact" },
     ],
   },

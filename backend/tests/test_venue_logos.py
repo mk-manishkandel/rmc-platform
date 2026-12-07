@@ -57,6 +57,7 @@ def test_logos_are_public_and_nothing_else_is(client, journal, settings, tmp_pat
         "submissions/secret.pdf",
         "venues/../submissions/secret.pdf",
         "editions/../submissions/secret.pdf",
+        "conferences/../submissions/secret.pdf",
     ):
         assert client.get(f"/api/media/{path}").status_code == 404
 
@@ -74,3 +75,12 @@ def test_issue_covers_use_site_relative_urls(client, journal, settings, tmp_path
     cover = next(e for e in data if e["slug"] == "vol-9")["cover_image"]
     assert cover == "/api/media/editions/cover.png"
     assert client.get(cover).status_code == 200
+
+
+def test_conference_photos_are_public(client, settings, tmp_path):
+    settings.MEDIA_ROOT = str(tmp_path)
+    (tmp_path / "conferences").mkdir()
+    (tmp_path / "conferences" / "bnrc-2022-1.webp").write_bytes(b"RIFF0000WEBPVP8 ")
+    r = client.get("/api/media/conferences/bnrc-2022-1.webp")
+    assert r.status_code == 200
+    assert client.get("/api/media/conferences/missing.webp").status_code == 404

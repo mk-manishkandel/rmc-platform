@@ -4,6 +4,7 @@ import { AccountMenu } from "./account-menu";
 
 const nav = [
   { href: "/journals", label: "Journals" },
+  { href: "/conferences", label: "Conferences" },
   { href: "/journals/bic-jom/submit", label: "Submit a paper" },
   { href: "/about", label: "About RMC" },
 ];

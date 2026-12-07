@@ -79,9 +79,9 @@ class EditionDetailView(generics.RetrieveAPIView):
 
 @cache_control(public=True, max_age=86400)
 def public_media(request, folder, path):
-    """Serve journal logos and issue covers, which are public.
+    """Serve journal logos, issue covers and conference photos, which are public.
 
-    The URL pattern only admits those two folders; nothing else in MEDIA_ROOT
+    The URL pattern only admits those folders; nothing else in MEDIA_ROOT
     (manuscripts above all) is reachable here.
     """
     response = serve(request, path, document_root=Path(settings.MEDIA_ROOT) / folder)

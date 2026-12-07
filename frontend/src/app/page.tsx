@@ -6,8 +6,10 @@ import {
   EditionCard,
   JournalCard,
 } from "@/components/journal-bits";
+import { ConferenceCard } from "@/components/conference-bits";
 import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
+import { CONFERENCES } from "@/lib/conferences";
 import { formatDate } from "@/lib/format";
 import type { EditionSummary, JournalDetail } from "@/lib/types";
 
@@ -191,6 +193,36 @@ export default async function HomePage() {
           </Container>
         </section>
       )}
+
+      {/* Conferences: the latest one, with a link to the rest */}
+      <section
+        aria-labelledby="conf-heading"
+        className="border-t border-slate-200"
+      >
+        <Container className="grid items-center gap-10 py-16 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16">
+          <div>
+            <h2
+              id="conf-heading"
+              className="font-serif text-2xl font-semibold text-slate-900"
+            >
+              Research conferences
+            </h2>
+            <p className="mt-3 text-slate-600">
+              National and international conferences in Bharatpur, where
+              researchers present and discuss work in management and the social
+              sciences.
+            </p>
+            <Link
+              href="/conferences"
+              className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            >
+              All {CONFERENCES.length} conferences{" "}
+              <ArrowRight className="size-4" aria-hidden />
+            </Link>
+          </div>
+          <ConferenceCard conf={CONFERENCES[0]} />
+        </Container>
+      </section>
 
       {/* How publishing works */}
       {/* -mb-20 cancels the footer's top margin so the band meets it. */}

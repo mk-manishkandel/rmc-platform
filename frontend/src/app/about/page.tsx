@@ -38,6 +38,7 @@ const WORK = [
     icon: Presentation,
     title: "Conferences",
     text: "National and international research conferences that create room for academic dialogue and collaboration.",
+    href: "/conferences",
   },
   {
     icon: HandCoins,

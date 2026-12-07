@@ -23,6 +23,7 @@ const groups = [
     title: "RMC",
     links: [
       { href: "/about", label: "About RMC" },
+      { href: "/conferences", label: "Conferences" },
       { href: "/contact", label: "Contact" },
       { href: "https://bostoncollege.edu.np", label: "Boston International College" },
     ],

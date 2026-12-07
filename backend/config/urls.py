@@ -28,11 +28,11 @@ urlpatterns = [
     path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="api-docs"),
 ]
 
-# Journal logos and issue covers are public. Nothing else under MEDIA_ROOT is:
+# Journal logos, issue covers and conference photos are public. Nothing else under MEDIA_ROOT is:
 # manuscripts are served only through the submissions API, after a permission check.
 urlpatterns += [
     re_path(
-        r"^api/media/(?P<folder>venues|editions)/(?P<path>[^/]+)$",
+        r"^api/media/(?P<folder>venues|editions|conferences)/(?P<path>[^/]+)$",
         public_media,
         name="public-media",
     ),
