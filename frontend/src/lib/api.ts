@@ -8,6 +8,7 @@ import type {
   JournalDetail,
   Paginated,
 } from "./types";
+import { type Conference, type ConferenceSummary, tidyConference } from "./conferences";
 
 const API = process.env.API_INTERNAL_URL ?? "http://localhost:8000";
 
@@ -44,6 +45,9 @@ export const api = {
     if (params.page && params.page > 1) qs.set("page", String(params.page));
     return get<Paginated<ArticleSummary>>(`/journals/${encodeURIComponent(j)}/articles/?${qs}`);
   },
+  conferences: () => get<ConferenceSummary[]>("/conferences/"),
+  conference: async (slug: string) =>
+    tidyConference(await get<Conference>(`/conferences/${encodeURIComponent(slug)}/`)),
   article: (j: string, a: string) =>
     get<ArticleDetail>(`/journals/${encodeURIComponent(j)}/articles/${encodeURIComponent(a)}/`),
 };

@@ -3,7 +3,9 @@ import Link from "next/link";
 import { Megaphone } from "lucide-react";
 import { ConferenceCard } from "@/components/conference-bits";
 import { Container, PageHeader } from "@/components/ui";
-import { CONFERENCES } from "@/lib/conferences";
+import { api } from "@/lib/api";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Conferences",
@@ -11,11 +13,12 @@ export const metadata: Metadata = {
     "Research conferences organised by the Research Management Cell of Boston International College: the BIC National Research Conference and the BIC International Conference.",
 };
 
-export default function ConferencesPage() {
-  const papers = CONFERENCES.reduce(
-    (n, c) => n + parseInt(c.stats[0][0], 10),
-    0,
-  );
+export default async function ConferencesPage() {
+  const conferences = await api.conferences();
+  const papers = conferences.reduce((n, c) => {
+    const stat = c.stats.find(([, label]) => /papers/i.test(label));
+    return n + (parseInt(stat?.[0] ?? "", 10) || 0);
+  }, 0);
   return (
     <>
       <PageHeader title="Conferences">
@@ -32,7 +35,7 @@ export default function ConferencesPage() {
             Past conferences
           </h2>
           <div className="mt-6 space-y-5">
-            {CONFERENCES.map((c) => (
+            {conferences.map((c) => (
               <ConferenceCard key={c.slug} conf={c} />
             ))}
           </div>
@@ -57,7 +60,7 @@ export default function ConferencesPage() {
             <div>
               <dt className="text-slate-500">Conferences</dt>
               <dd className="mt-1 text-2xl font-semibold text-slate-900">
-                {CONFERENCES.length}
+                {conferences.length}
               </dd>
             </div>
             <div>

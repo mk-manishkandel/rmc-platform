@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   ArrowRight,
@@ -11,23 +10,15 @@ import {
 } from "lucide-react";
 import { Avatar, PersonCard } from "@/components/conference-bits";
 import { Container } from "@/components/ui";
-import {
-  CONFERENCES,
-  type Session,
-  conferenceBySlug,
-  photoUrl,
-} from "@/lib/conferences";
+import { api } from "@/lib/api";
+import { type Session, photoUrl } from "@/lib/conferences";
+
+export const dynamic = "force-dynamic";
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = false;
-export function generateStaticParams() {
-  return CONFERENCES.map((c) => ({ slug: c.slug }));
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const c = conferenceBySlug((await params).slug);
-  if (!c) return {};
+  const c = await api.conference((await params).slug);
   return {
     title: `${c.short}: ${c.name}`,
     description: `${c.edition}, ${c.dates}, ${c.venue}. ${c.summary[0]}`,
@@ -117,16 +108,20 @@ function Section({
 }
 
 export default async function ConferencePage({ params }: Props) {
-  const conf = conferenceBySlug((await params).slug);
-  if (!conf) notFound();
-  const i = CONFERENCES.indexOf(conf);
-  const newer = CONFERENCES[i - 1];
-  const older = CONFERENCES[i + 1];
+  const { slug } = await params;
+  const [conf, all] = await Promise.all([
+    api.conference(slug),
+    api.conferences(),
+  ]);
+  const i = all.findIndex((c) => c.slug === slug);
+  const newer = i > 0 ? all[i - 1] : undefined;
+  const older = i >= 0 ? all[i + 1] : undefined;
+  const hasSpeakers = conf.plenary.length > 0 || !!conf.guests;
 
   const toc = [
     ["overview", "Overview"],
     conf.materials && ["documents", "Proceedings"],
-    ["speakers", conf.plenaryTitle],
+    hasSpeakers && ["speakers", conf.plenaryTitle],
     conf.program && ["programme", "Programme"],
     conf.sessions && ["sessions", "Technical sessions"],
     conf.panels && [
@@ -241,24 +236,30 @@ export default async function ConferencePage({ params }: Props) {
                 <p className="mt-2 font-serif text-lg font-semibold text-slate-900">
                   {conf.theme}
                 </p>
-                <p className="mt-3 text-sm text-slate-600">{conf.support}.</p>
+                {conf.support && (
+                  <p className="mt-3 text-sm text-slate-600">
+                    {conf.support.replace(/\.$/, "")}.
+                  </p>
+                )}
               </div>
-              <div className="rounded-xl border border-slate-200 p-5">
-                <h3 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
-                  Objectives
-                </h3>
-                <ul className="mt-2 space-y-2 text-sm text-slate-700">
-                  {conf.objectives.map((o) => (
-                    <li key={o} className="flex gap-2">
-                      <span
-                        className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-500"
-                        aria-hidden
-                      />
-                      {o}
-                    </li>
-                  ))}
-                </ul>
-              </div>
+              {conf.objectives.length > 0 && (
+                <div className="rounded-xl border border-slate-200 p-5">
+                  <h3 className="text-sm font-semibold tracking-wide text-slate-500 uppercase">
+                    Objectives
+                  </h3>
+                  <ul className="mt-2 space-y-2 text-sm text-slate-700">
+                    {conf.objectives.map((o) => (
+                      <li key={o} className="flex gap-2">
+                        <span
+                          className="mt-2 size-1.5 shrink-0 rounded-full bg-brand-500"
+                          aria-hidden
+                        />
+                        {o}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
             </div>
             {conf.topics && (
               <div className="mt-6">
@@ -300,9 +301,11 @@ export default async function ConferencePage({ params }: Props) {
                         <span className="block font-semibold text-slate-900 group-hover:text-brand-800">
                           {m.label}
                         </span>
-                        <span className="mt-1 block text-sm text-slate-600">
-                          {m.note}
-                        </span>
+                        {m.note && (
+                          <span className="mt-1 block text-sm text-slate-600">
+                            {m.note}
+                          </span>
+                        )}
                         <span className="mt-3 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
                           Open PDF{" "}
                           <ExternalLink className="size-3.5" aria-hidden />
@@ -313,36 +316,42 @@ export default async function ConferencePage({ params }: Props) {
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-xs text-slate-500">
-                Published on the Boston International College website.
-              </p>
+              {conf.materials.some((m) =>
+                m.href.includes("bostoncollege.edu.np"),
+              ) && (
+                <p className="mt-3 text-xs text-slate-500">
+                  Published on the Boston International College website.
+                </p>
+              )}
             </Section>
           )}
 
-          <Section id="speakers" title={conf.plenaryTitle}>
-            {conf.guests && (
-              <div className="mb-8">
-                <h3 className="font-semibold text-slate-900">
-                  Opening Session guests
-                </h3>
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  {conf.guests.map((p) => (
-                    <PersonCard key={p.name} person={p} />
-                  ))}
+          {hasSpeakers && (
+            <Section id="speakers" title={conf.plenaryTitle}>
+              {conf.guests && (
+                <div className="mb-8">
+                  <h3 className="font-semibold text-slate-900">
+                    Opening Session guests
+                  </h3>
+                  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                    {conf.guests.map((p) => (
+                      <PersonCard key={p.name} person={p} />
+                    ))}
+                  </div>
                 </div>
+              )}
+              {conf.guests && conf.plenary.length > 0 && (
+                <h3 className="mb-3 font-semibold text-slate-900">
+                  {conf.plenaryTitle}
+                </h3>
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {conf.plenary.map((p) => (
+                  <PersonCard key={p.name + p.role} person={p} />
+                ))}
               </div>
-            )}
-            {conf.guests && (
-              <h3 className="mb-3 font-semibold text-slate-900">
-                {conf.plenaryTitle}
-              </h3>
-            )}
-            <div className="grid gap-3 sm:grid-cols-2">
-              {conf.plenary.map((p) => (
-                <PersonCard key={p.name + p.role} person={p} />
-              ))}
-            </div>
-          </Section>
+            </Section>
+          )}
 
           {conf.program && (
             <Section id="programme" title="Programme">
@@ -526,12 +535,14 @@ export default async function ConferencePage({ params }: Props) {
               </Link>
             )}
           </nav>
-          <p className="text-xs text-slate-400">
-            Source:{" "}
-            <a href={conf.source} className="hover:underline" rel="noopener">
-              Boston International College website
-            </a>
-          </p>
+          {conf.source && (
+            <p className="text-xs text-slate-400">
+              Source:{" "}
+              <a href={conf.source} className="hover:underline" rel="noopener">
+                Boston International College website
+              </a>
+            </p>
+          )}
         </div>
       </Container>
     </>

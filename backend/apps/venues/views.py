@@ -86,6 +86,8 @@ def public_media(request, folder, path):
     """
     response = serve(request, path, document_root=Path(settings.MEDIA_ROOT) / folder)
     # Belt and braces for SVG: even if one slipped past the upload check, nothing runs.
-    response["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
+    # (PDFs, i.e. conference proceedings, are left alone: the header breaks browser viewers.)
+    if not path.lower().endswith(".pdf"):
+        response["Content-Security-Policy"] = "default-src 'none'; style-src 'unsafe-inline'"
     response["X-Content-Type-Options"] = "nosniff"
     return response

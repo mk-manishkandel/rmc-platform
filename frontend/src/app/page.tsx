@@ -9,7 +9,6 @@ import {
 import { ConferenceCard } from "@/components/conference-bits";
 import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
-import { CONFERENCES } from "@/lib/conferences";
 import { formatDate } from "@/lib/format";
 import type { EditionSummary, JournalDetail } from "@/lib/types";
 
@@ -37,12 +36,13 @@ const STEPS = [
 export default async function HomePage() {
   const journals = await api.journals();
   const primary = journals[0];
-  const [latest, details, editions] = await Promise.all([
+  const [latest, details, editions, conferences] = await Promise.all([
     primary ? api.articles(primary.slug) : null,
     Promise.all(journals.map((j) => api.journal(j.slug))),
     primary
       ? api.editions(primary.slug)
       : Promise.resolve([] as EditionSummary[]),
+    api.conferences().catch(() => []),
   ]);
 
   const calls = details.flatMap((j) =>
@@ -216,11 +216,11 @@ export default async function HomePage() {
               href="/conferences"
               className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
             >
-              All {CONFERENCES.length} conferences{" "}
+              All {conferences.length} conferences{" "}
               <ArrowRight className="size-4" aria-hidden />
             </Link>
           </div>
-          <ConferenceCard conf={CONFERENCES[0]} />
+          {conferences[0] && <ConferenceCard conf={conferences[0]} />}
         </Container>
       </section>
 

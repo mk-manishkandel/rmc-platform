@@ -117,6 +117,18 @@ def navigation(request) -> list[dict]:
             ],
         },
         {
+            "title": "Conferences",
+            "separator": True,
+            "items": [
+                {
+                    "title": "Conferences",
+                    "icon": "event",
+                    "link": link("admin:conferences_conference_changelist"),
+                    "permission": _perm("conferences.view_conference"),
+                },
+            ],
+        },
+        {
             "title": "Publishing",
             "separator": True,
             "items": [

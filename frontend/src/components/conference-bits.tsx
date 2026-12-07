@@ -1,6 +1,10 @@
 import Link from "next/link";
 import { ArrowRight, CalendarDays, MapPin } from "lucide-react";
-import { type Conference, type Person, photoUrl } from "@/lib/conferences";
+import {
+  type ConferenceSummary,
+  type Person,
+  photoUrl,
+} from "@/lib/conferences";
 import { cn } from "@/lib/format";
 
 /** "Prof. Dr. Bed Raj KC" -> "BK": skip honorifics, first and last word. */
@@ -65,7 +69,7 @@ export function PersonCard({ person }: { person: Person }) {
   );
 }
 
-export function ConferenceCard({ conf }: { conf: Conference }) {
+export function ConferenceCard({ conf }: { conf: ConferenceSummary }) {
   return (
     <Link
       href={`/conferences/${conf.slug}`}
@@ -106,7 +110,7 @@ export function ConferenceCard({ conf }: { conf: Conference }) {
           ))}
         </dl>
         <span className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700">
-          {conf.sessions
+          {conf.hasSessions
             ? "Programme, speakers and committees"
             : "Speakers and highlights"}{" "}
           <ArrowRight

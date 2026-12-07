@@ -1,0 +1,93 @@
+from datetime import date
+from io import BytesIO
+
+import pytest
+from django.core.files.uploadedfile import SimpleUploadedFile
+from PIL import Image
+
+from apps.conferences.models import Conference, Photo, Session
+
+pytestmark = pytest.mark.django_db
+
+
+def make(**kw):
+    defaults = dict(
+        slug="bicic-2027",
+        edition="3rd BIC International Conference",
+        name="Test conference",
+        short="BICIC 2027",
+        start_date=date(2027, 11, 26),
+        dates="26–27 November 2027",
+        venue="Boston International College",
+        theme="Theme",
+        summary="First paragraph.\n\nSecond paragraph.",
+        status=Conference.Status.PUBLISHED,
+    )
+    return Conference.objects.create(**defaults | kw)
+
+
+def test_archive_imported_by_migration(client):
+    slugs = [c["slug"] for c in client.get("/api/v1/conferences/").json()]
+    assert slugs[:4] == ["bicic-2026", "bicic-2025", "bnrc-2022", "bnrc-2021"]
+    data = client.get("/api/v1/conferences/bicic-2026/").json()
+    assert sum(len(s["papers"]) for s in data["sessions"]) == 106
+    assert data["materials"][0]["href"].endswith(".pdf")
+
+
+def test_new_conference_appears_first_and_drafts_stay_hidden(client):
+    make()
+    make(slug="hidden", short="Hidden", status=Conference.Status.DRAFT)
+    lst = client.get("/api/v1/conferences/").json()
+    assert lst[0]["slug"] == "bicic-2027" and lst[0]["year"] == 2027
+    assert "hidden" not in [c["slug"] for c in lst]
+    assert client.get("/api/v1/conferences/hidden/").status_code == 404
+    d = client.get("/api/v1/conferences/bicic-2027/").json()
+    assert d["summary"] == ["First paragraph.", "Second paragraph."]
+    assert d["hasSessions"] is False
+
+
+def test_papers_and_panellists_are_typed_one_per_line(client):
+    conf = make()
+    Session.objects.create(
+        conference=conf,
+        number="I-A",
+        title="AI",
+        when="Day 1",
+        papers="IA-01 | Sita Sharma, Ram Thapa | A study of AI\n\nRam Thapa | No ID here\n",
+    )
+    conf.panels.create(title="Panel", members="Dr. A | Uni X\nMr. B")
+    d = client.get("/api/v1/conferences/bicic-2027/").json()
+    assert d["sessions"][0]["papers"] == [
+        ["Sita Sharma, Ram Thapa", "A study of AI", "IA-01"],
+        ["Ram Thapa", "No ID here"],
+    ]
+    assert d["panels"][0]["members"] == [
+        {"name": "Dr. A", "affiliation": "Uni X"},
+        {"name": "Mr. B"},
+    ]
+
+
+def test_uploaded_photo_is_resized_to_webp(settings, tmp_path, client):
+    settings.MEDIA_ROOT = tmp_path
+    buf = BytesIO()
+    Image.new("RGB", (4000, 3000), "orange").save(buf, "JPEG")
+    conf = make()
+    photo = Photo.objects.create(
+        conference=conf, image=SimpleUploadedFile("Opening Day.JPG", buf.getvalue())
+    )
+    assert photo.image.name.endswith(".webp")
+    with Image.open(photo.image.path) as img:
+        assert img.format == "WEBP" and max(img.size) == 1600
+    name = client.get("/api/v1/conferences/bicic-2027/").json()["photos"][0]
+    assert client.get(f"/api/media/conferences/{name}").status_code == 200
+
+
+def test_admin_pages_render(admin_client, settings):
+    settings.STORAGES = settings.STORAGES | {
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+    }
+    conf = Conference.objects.get(slug="bicic-2026")
+    assert admin_client.get("/admin/conferences/conference/").status_code == 200
+    assert admin_client.get("/admin/conferences/conference/add/").status_code == 200
+    r = admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/")
+    assert r.status_code == 200 and b"IA-01 | Vishranti Raut" in r.content

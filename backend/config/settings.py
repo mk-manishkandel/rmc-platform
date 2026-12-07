@@ -57,6 +57,7 @@ INSTALLED_APPS = [
     "apps.venues",
     "apps.publishing",
     "apps.submissions",
+    "apps.conferences",
 ]
 
 MIDDLEWARE = [
