@@ -70,7 +70,7 @@ export const CONFERENCES: Conference[] = [
       "Driving Sustainability: Business, Innovation, and Governance in Action",
     summary: [
       "The first BIC International Conference brought scholars from Nepal, Italy, Hong Kong, Malaysia and Australia to Bharatpur for two days of keynotes, technical sessions and a panel discussion on sustainable business.",
-      "Eighty research papers were presented in eight parallel technical sessions covering business, finance, management, information technology and emerging technologies such as artificial intelligence.",
+      "Sixty-five research papers were presented in eight parallel technical sessions covering business, finance, management, information technology and emerging technologies such as artificial intelligence.",
     ],
     objectives: [
       "Advance scholarly dialogue and strengthen the research ecosystem within academic institutions.",
@@ -78,7 +78,7 @@ export const CONFERENCES: Conference[] = [
       "Foster intellectual collaboration between academics and practitioners.",
     ],
     stats: [
-      ["80", "Research papers"],
+      ["65", "Research papers presented"],
       ["8", "Technical sessions"],
       ["7", "International keynote speakers"],
       ["116", "Speakers and participants"],
