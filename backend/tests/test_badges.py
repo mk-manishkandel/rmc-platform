@@ -8,7 +8,14 @@ from pypdf import PdfReader
 
 from apps.conferences import people
 from apps.conferences.badges import badges_pdf, context, fill
-from apps.conferences.models import ConferencePerson, Guest, Registration, Session, Speaker
+from apps.conferences.models import (
+    Conference,
+    ConferencePerson,
+    Guest,
+    Registration,
+    Session,
+    Speaker,
+)
 from apps.conferences.svgfiles import validate_svg
 
 from .test_registrations import conf, media, register, user  # noqa: F401
@@ -145,3 +152,21 @@ def test_titles_go_on_their_own_line():
     )
     assert split_title("Asha Rai") == ("", "Asha Rai")
     assert split_title("Dr.") == ("", "Dr.")
+
+
+def test_people_list_shows_the_latest_conference_by_default(listed, admin_client):
+    from datetime import date
+
+    people.sync(listed)
+    old = Conference.objects.create(
+        slug="old-2001", edition="1st", name="Old", short="OLD 2001",
+        start_date=date(2001, 1, 1), dates="2001", venue="BIC",
+    )  # fmt: skip
+    ConferencePerson.objects.create(conference=old, role=people.roles()["guest"], name="Old Guest")
+    url = "/admin/conferences/conferenceperson/"
+    r = admin_client.get(url)
+    assert b"Asha Rai" in r.content and b"Old Guest" not in r.content
+    r = admin_client.get(url + f"?conference={old.pk}")
+    assert b"Old Guest" in r.content and b"Asha Rai" not in r.content
+    r = admin_client.get(url + "?conference=all")
+    assert b"Old Guest" in r.content and b"Asha Rai" in r.content

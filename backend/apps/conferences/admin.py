@@ -233,7 +233,7 @@ class ConferenceAdmin(ModelAdmin):
     def badge_help(self, obj):
         people = (
             format_html(
-                '<a href="{}?conference__id__exact={}" class="text-primary-600 underline">'
+                '<a href="{}?conference={}" class="text-primary-600 underline">'
                 "People and badges ({})</a>",
                 reverse("admin:conferences_conferenceperson_changelist"),
                 obj.pk,
@@ -281,7 +281,7 @@ class ConferenceAdmin(ModelAdmin):
             f"{n['removed']} removed; {n['total']} people in all.",
         )
         url = reverse("admin:conferences_conferenceperson_changelist")
-        return redirect(f"{url}?conference__id__exact={conf.pk}")
+        return redirect(f"{url}?conference={conf.pk}")
 
     @action(description="Preview badges", url_path="preview-badges", icon="badge")
     def preview_badges(self, request, object_id):
@@ -617,12 +617,56 @@ class PersonForm(forms.ModelForm):
         return data
 
 
+class LatestConferenceFilter(admin.SimpleListFilter):
+    """Shows the latest conference unless another one (or all) is chosen."""
+
+    title = "conference"
+    parameter_name = "conference"
+
+    def _conferences(self):
+        if not hasattr(self, "_list"):
+            self._list = list(Conference.objects.order_by("-start_date", "-pk"))
+        return self._list
+
+    def default(self) -> str | None:
+        confs = self._conferences()
+        with_people = set(
+            ConferencePerson.objects.values_list("conference_id", flat=True).distinct()
+        )
+        pick = next((c for c in confs if c.pk in with_people), confs[0] if confs else None)
+        return str(pick.pk) if pick else None
+
+    def lookups(self, request, model_admin):
+        return [(str(c.pk), c.short) for c in self._conferences()] + [("all", "All conferences")]
+
+    def value(self):
+        return super().value() or self.default()
+
+    def has_output(self):
+        return True
+
+    def choices(self, changelist):
+        current = self.value()
+        for lookup, title in self.lookup_choices:
+            yield {
+                "selected": current == str(lookup),
+                "query_string": changelist.get_query_string({self.parameter_name: lookup}),
+                "display": title,
+            }
+
+    def queryset(self, request, queryset):
+        value = self.value()
+        if not value or value == "all":
+            return queryset
+        return queryset.filter(conference_id=value) if value.isdigit() else queryset.none()
+
+
 @admin.register(ConferencePerson)
 class ConferencePersonAdmin(ModelAdmin):
     form = PersonForm
     list_display = ["person", "role_badge", "designation", "conference", "printed"]
     list_filter = [
-        "conference",
+        LatestConferenceFilter,
         "role",
         ("badge_printed_at", admin.EmptyFieldListFilter),
         "is_manual",
