@@ -3,6 +3,7 @@
 import type { ComponentProps, ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { CountrySelect } from "@/components/country-select";
+import { PhoneInput } from "@/components/phone-input";
 import { Field } from "@/components/ui";
 import { cn } from "@/lib/format";
 import { type Author, wordCount } from "@/lib/registrations";
@@ -19,6 +20,12 @@ export type RegForm = {
   keywords: string;
   abstract: string;
 };
+
+let lastUid = 0;
+/** A client-side key for an author row (not sent to the server). */
+export const newUid = () => `a${++lastUid}`;
+export const withUids = (list: Author[]) =>
+  list.map((a) => ({ ...a, uid: a.uid ?? newUid() }));
 
 type TextKey = Exclude<keyof RegForm, "authorList">;
 
@@ -38,7 +45,7 @@ export const EMPTY_FORM: RegForm = {
   mode: "in_person",
   track: "",
   title: "",
-  authorList: [{ ...EMPTY_AUTHOR, presenter: true }],
+  authorList: [{ ...EMPTY_AUTHOR, presenter: true, uid: "a0" }],
   keywords: "",
   abstract: "",
 };
@@ -149,12 +156,14 @@ export function RegFields({
               hint="e.g. Assistant Professor, MBA student"
               {...ev("designation")}
             />
-            <Field
+            <PhoneInput
+              id="phone"
               label="Phone"
-              type="tel"
               required
-              hint="With country code, e.g. +977 98…"
-              {...ev("phone")}
+              value={value.phone}
+              defaultCountry={value.country || "NP"}
+              onChange={set("phone")}
+              error={errors.phone?.[0]}
             />
             <CountrySelect
               id="country"
@@ -296,7 +305,7 @@ function AuthorsEditor({
       <ol className="mt-3 space-y-3">
         {value.map((a, i) => (
           <li
-            key={i}
+            key={a.uid ?? i}
             className={cn(
               "rounded-lg p-3 ring-1",
               a.presenter
@@ -349,7 +358,6 @@ function AuthorsEditor({
                   ["name", "Full name", "text"],
                   ["affiliation", "Institution", "text"],
                   ["email", "Email", "email"],
-                  ["phone", a.presenter ? "Phone" : "Phone (optional)", "tel"],
                 ] as const
               ).map(([key, label, type]) => (
                 <input
@@ -362,6 +370,14 @@ function AuthorsEditor({
                   className={cellCls}
                 />
               ))}
+              <PhoneInput
+                id={`author-${a.uid ?? i}-phone`}
+                label={`Author ${i + 1} phone`}
+                hideLabel
+                placeholder={a.presenter ? "Phone" : "Phone (optional)"}
+                value={a.phone}
+                onChange={(phone) => update(i, { phone })}
+              />
             </div>
           </li>
         ))}
@@ -376,7 +392,9 @@ function AuthorsEditor({
       {value.length < 15 && (
         <button
           type="button"
-          onClick={() => onChange([...value, { ...EMPTY_AUTHOR }])}
+          onClick={() =>
+            onChange([...value, { ...EMPTY_AUTHOR, uid: newUid() }])
+          }
           className="mt-3 inline-flex items-center gap-1.5 rounded-md border border-dashed border-slate-300 px-3 py-1.5 text-sm font-medium text-brand-700 hover:border-brand-300 hover:bg-brand-50"
         >
           <Plus className="size-4" aria-hidden /> Add author

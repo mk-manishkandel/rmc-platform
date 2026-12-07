@@ -60,6 +60,7 @@ export function RegisterForm({ slug }: { slug: string }) {
               email: m.data.email || "",
               phone: m.data.phone || "",
               presenter: true,
+              uid: "a0",
             },
           ],
         }));

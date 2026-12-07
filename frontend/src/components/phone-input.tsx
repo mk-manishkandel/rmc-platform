@@ -51,6 +51,8 @@ export function PhoneInput({
   defaultCountry = "NP",
   required,
   error,
+  hideLabel,
+  placeholder,
 }: {
   id: string;
   label: string;
@@ -59,6 +61,9 @@ export function PhoneInput({
   defaultCountry?: string;
   required?: boolean;
   error?: string;
+  /** Keep the label for screen readers only (e.g. in a row of placeholder-labelled inputs). */
+  hideLabel?: boolean;
+  placeholder?: string;
 }) {
   const [initial] = useState(() => split(value, defaultCountry));
   const [country, setCountry] = useState(initial[0]);
@@ -131,13 +136,20 @@ export function PhoneInput({
 
   return (
     <div ref={wrap} className="relative">
-      <label htmlFor={id} className="block text-sm font-medium text-slate-700">
+      <label
+        htmlFor={id}
+        className={cn(
+          "block text-sm font-medium text-slate-700",
+          hideLabel && "sr-only",
+        )}
+      >
         {label}
         {required && <span className="text-red-600"> *</span>}
       </label>
       <div
         className={cn(
-          "mt-1 flex rounded-md border border-slate-300 shadow-sm focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600",
+          "flex rounded-md border border-slate-300 shadow-sm focus-within:border-brand-600 focus-within:ring-1 focus-within:ring-brand-600",
+          !hideLabel && "mt-1",
           error && "border-red-500",
         )}
       >
@@ -165,7 +177,9 @@ export function PhoneInput({
           type="tel"
           inputMode="tel"
           autoComplete="tel-national"
-          placeholder={country === "NP" ? "98XXXXXXXX" : "Phone number"}
+          placeholder={
+            placeholder ?? (country === "NP" ? "98XXXXXXXX" : "Phone number")
+          }
           value={national}
           onChange={(e) => {
             setNational(e.target.value);
@@ -173,12 +187,15 @@ export function PhoneInput({
           }}
           aria-invalid={!!error}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="min-w-0 flex-1 rounded-r-md border-0 bg-transparent px-3 py-2 text-sm focus:ring-0 focus:outline-none"
+          className={cn(
+            "min-w-0 flex-1 rounded-r-md border-0 bg-transparent px-3 text-sm focus:ring-0 focus:outline-none",
+            hideLabel ? "py-1.5" : "py-2",
+          )}
         />
       </div>
 
       {open && (
-        <div className="absolute z-30 mt-1 w-full max-w-sm rounded-md border border-slate-200 bg-white shadow-lg">
+        <div className="absolute z-30 mt-1 w-full max-w-sm min-w-72 rounded-md border border-slate-200 bg-white shadow-lg">
           <div className="relative border-b border-slate-100 p-2">
             <Search
               className="pointer-events-none absolute top-1/2 left-4 size-4 -translate-y-1/2 text-slate-400"

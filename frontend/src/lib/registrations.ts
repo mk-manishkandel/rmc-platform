@@ -33,6 +33,8 @@ export type Author = {
   email: string;
   phone: string;
   presenter: boolean;
+  /** Client-side row key only. */
+  uid?: string;
 };
 
 export type RegistrationInfo = {

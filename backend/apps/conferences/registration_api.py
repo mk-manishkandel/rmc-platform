@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 
 from django.conf import settings
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.http import FileResponse, Http404
 from django.shortcuts import get_object_or_404
@@ -14,6 +15,7 @@ from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.phone import normalize_phone
 from apps.core.countries import COUNTRIES
 from apps.submissions.files import _content_matches
 
@@ -117,6 +119,12 @@ class RegistrationInput(serializers.Serializer):
     keywords = serializers.CharField(max_length=300, required=False, allow_blank=True)
     abstract = serializers.CharField(required=False, allow_blank=True)
 
+    def validate_phone(self, v):
+        try:
+            return normalize_phone(v)
+        except DjangoValidationError as e:
+            raise serializers.ValidationError(e.messages) from e
+
     def validate_country(self, v):
         v = v.upper()
         if v not in COUNTRIES:
@@ -153,6 +161,11 @@ def clean_authors(people: list[dict]) -> list[dict]:
             email.run_validation(p["email"])
         except serializers.ValidationError:
             problems.append(f"Author {i}: the email address is not valid.")
+        if p.get("phone"):
+            try:
+                p["phone"] = normalize_phone(p["phone"])
+            except DjangoValidationError as e:
+                problems.append(f"Author {i}: {e.messages[0]}")
     if problems:
         raise ValidationError({"authorList": problems})
     return [

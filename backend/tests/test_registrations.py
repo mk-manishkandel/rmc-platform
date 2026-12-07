@@ -278,7 +278,7 @@ def test_author_list_checks(api, conf):
     def patch(people):
         return api.patch(url, {"authorList": people}, content_type="application/json")
 
-    one = {"name": "A", "affiliation": "X", "email": "a@example.com", "phone": "1"}
+    one = {"name": "A", "affiliation": "X", "email": "a@example.com", "phone": "9811111111"}
     r = patch([one])  # nobody presents
     assert r.status_code == 400 and "presenter" in r.json()["authorList"][0]
     r = patch([{**one, "presenter": True}, {**one, "presenter": True}])
@@ -292,7 +292,7 @@ def test_author_list_checks(api, conf):
     r = patch(
         [
             {**one},
-            {"name": "B", "affiliation": "Y", "email": "b@x.com", "phone": "2", "presenter": True},
+            {"name": "B", "affiliation": "Y", "email": "b@x.com", "phone": "9822222222", "presenter": True},
         ]
     )
     assert (
@@ -337,3 +337,27 @@ def test_register_again_after_withdrawing(api, conf, admin_client):
     )
     old.refresh_from_db()
     assert old.status == "withdrawn" and b"registered again" in r.content
+
+
+def test_phones_are_checked_and_stored_with_country_code(api, conf):
+    r = register(api, conf, phone="98123")
+    assert r.status_code == 400 and "phone" in r.json()
+    people = [
+        {
+            "name": "A",
+            "affiliation": "X",
+            "email": "a@x.com",
+            "phone": "9812345678",
+            "presenter": True,
+        },
+        {"name": "B", "affiliation": "Y", "email": "b@x.com", "phone": "+44 20 7946 0958"},
+    ]
+    r = register(api, conf, phone="+977 981-2345678", authorList=people)
+    assert r.status_code == 201, r.content
+    data = r.json()
+    assert data["phone"] == "+9779812345678"
+    assert [a["phone"] for a in data["authorList"]] == ["+9779812345678", "+442079460958"]
+    url = f"/api/v1/registrations/{data['id']}/"
+    bad = [{**people[0], "phone": "12"}]
+    r = api.patch(url, {"authorList": bad}, content_type="application/json")
+    assert r.status_code == 400 and r.json()["authorList"][0].startswith("Author 1: ")

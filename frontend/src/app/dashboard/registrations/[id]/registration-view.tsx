@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
 import { ArrowLeft, Check, FileText, Pencil, Upload } from "lucide-react";
 import {
+  withUids,
   EMPTY_FORM,
   RegFields,
   type RegForm,
@@ -349,7 +350,7 @@ export function RegistrationView({ id }: { id: string }) {
       track,
       title,
       authorList: authorList.length
-        ? authorList
+        ? withUids(authorList)
         : [
             {
               name: "",
