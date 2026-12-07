@@ -2,11 +2,25 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import {
   ArrowLeft,
+  BadgeCheck,
   CalendarPlus,
   Check,
+  CircleSlash,
+  CircleX,
+  Clock,
+  Hourglass,
+  PenLine,
+  Wallet,
+  type LucideIcon,
   FileText,
   Pencil,
   Upload,
@@ -22,12 +36,7 @@ import { api, goToLogin } from "@/lib/client";
 import { photoUrl } from "@/lib/conferences";
 import { countryName } from "@/lib/countries";
 import { cn, formatDate } from "@/lib/format";
-import {
-  isAttending,
-  money,
-  REG_TONE,
-  type Registration,
-} from "@/lib/registrations";
+import { isAttending, money, type Registration } from "@/lib/registrations";
 
 function Card({
   title,
@@ -68,11 +77,163 @@ function CalendarLink({
       {...(external
         ? { target: "_blank", rel: "noopener noreferrer" }
         : { download: true })}
-      className="inline-flex items-center gap-2 rounded-md bg-white px-4 py-2 text-sm font-medium text-brand-700 ring-1 ring-brand-200 hover:bg-brand-50"
+      className="inline-flex items-center gap-2 rounded-md bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50"
     >
       <CalendarPlus className="size-4" aria-hidden />
       {children}
     </a>
+  );
+}
+
+/** A short confirmation at the bottom of the screen after an action. */
+function Toast({ message, onDone }: { message: string; onDone: () => void }) {
+  useEffect(() => {
+    if (!message) return;
+    const t = setTimeout(onDone, 4000);
+    return () => clearTimeout(t);
+  }, [message, onDone]);
+  if (!message) return null;
+  return (
+    <div
+      role="status"
+      className="fixed inset-x-0 bottom-6 z-50 flex justify-center px-4"
+    >
+      <p className="flex items-center gap-2 rounded-full bg-slate-900 px-4 py-2 text-sm text-white shadow-lg">
+        <Check className="size-4 text-emerald-400" aria-hidden />
+        {message}
+      </p>
+    </div>
+  );
+}
+
+type Look = {
+  icon: LucideIcon;
+  colour: string;
+  title: string;
+  text: ReactNode;
+};
+
+function look(reg: Registration, isNew: boolean): Look {
+  const c = reg.conference;
+  const paper = reg.paperId ? ` Paper ${reg.paperId}.` : "";
+  switch (reg.status) {
+    case "review":
+      return {
+        icon: Clock,
+        colour: "text-sky-700 bg-sky-50",
+        title: isNew ? "Abstract received" : "Abstract under review",
+        text: "The committee is reviewing your abstract. We will email you when there is a decision.",
+      };
+    case "revision":
+      return {
+        icon: PenLine,
+        colour: "text-orange-700 bg-orange-50",
+        title: "Changes requested",
+        text: "Read the committee's message, then revise your abstract below.",
+      };
+    case "payment_due":
+      return {
+        icon: Wallet,
+        colour: "text-amber-700 bg-amber-50",
+        title: reg.presentsPaper
+          ? "Abstract accepted"
+          : isNew
+            ? "Registration received"
+            : "Payment due",
+        text: reg.canPay
+          ? `Pay ${reg.priceDetail} and upload your receipt to confirm your place.`
+          : "Payment details will be shared with you soon.",
+      };
+    case "payment_review":
+      return {
+        icon: Hourglass,
+        colour: "text-sky-700 bg-sky-50",
+        title: "Payment being verified",
+        text: `We received your payment details on ${formatDate(reg.payment.paidAt)} and are checking them.`,
+      };
+    case "confirmed":
+      return {
+        icon: BadgeCheck,
+        colour: "text-emerald-700 bg-emerald-50",
+        title: `You are registered for ${c.short}`,
+        text: `${c.dates}.${paper}`,
+      };
+    case "rejected":
+      return {
+        icon: CircleX,
+        colour: "text-slate-600 bg-slate-100",
+        title: "Abstract not accepted",
+        text: "Thank you for submitting. Your abstract was not accepted this time.",
+      };
+    default:
+      return {
+        icon: CircleSlash,
+        colour: "text-slate-600 bg-slate-100",
+        title: "Registration withdrawn",
+        text: "You can register again while registration is open.",
+      };
+  }
+}
+
+/** Where the registration stands and what to do next, in one place. */
+function StatusPanel({ reg, isNew }: { reg: Registration; isNew: boolean }) {
+  const { icon: Icon, colour, title, text } = look(reg, isNew);
+  return (
+    <section
+      aria-label="Status"
+      className="rounded-xl border border-slate-200 bg-white"
+    >
+      <div className="flex gap-4 p-5 sm:p-6">
+        <span
+          className={cn(
+            "flex size-11 shrink-0 items-center justify-center rounded-full",
+            colour,
+          )}
+        >
+          <Icon className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
+          <p className="mt-1 text-sm text-slate-600">{text}</p>
+          {isNew && reg.status !== "withdrawn" && (
+            <p className="mt-1 text-sm text-slate-500">
+              We have emailed you a copy. Reference {reg.reference}.
+            </p>
+          )}
+          {reg.calendar && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              <CalendarLink href={reg.calendar.google} external>
+                Google Calendar
+              </CalendarLink>
+              <CalendarLink href={reg.calendar.outlook} external>
+                Outlook
+              </CalendarLink>
+              <CalendarLink href={reg.calendar.ics}>
+                Apple / other (.ics)
+              </CalendarLink>
+            </div>
+          )}
+          {reg.status === "withdrawn" && (
+            <ButtonLink
+              href={`/conferences/${reg.conference.slug}/register`}
+              className="mt-4"
+            >
+              Register again
+            </ButtonLink>
+          )}
+        </div>
+      </div>
+      {reg.note && (
+        <div className="border-t border-slate-200 px-5 py-4 sm:px-6">
+          <h3 className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+            Message from the committee
+          </h3>
+          <p className="mt-1.5 text-sm whitespace-pre-line text-slate-800">
+            {reg.note}
+          </p>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -417,9 +578,9 @@ export function RegistrationView({ id }: { id: string }) {
   const [editing, setEditing] = useState(false);
   const [form, setForm] = useState<RegForm>(EMPTY_FORM);
   const [errors, setErrors] = useState<Record<string, string[]>>({});
-  const [flash, setFlash] = useState(
-    params.get("new") ? "Thank you! Your registration has been received." : "",
-  );
+  const isNew = !!params.get("new");
+  const [flash, setFlash] = useState("");
+  const clearFlash = useCallback(() => setFlash(""), []);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -444,7 +605,6 @@ export function RegistrationView({ id }: { id: string }) {
   const update = (r: Registration, msg: string) => {
     setReg(r);
     setFlash(msg);
-    window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
   function startEdit() {
@@ -535,76 +695,11 @@ export function RegistrationView({ id }: { id: string }) {
           </h1>
           <p className="mt-1 text-sm text-slate-600">{reg.conference.dates}</p>
         </div>
-        <span
-          className={cn(
-            "rounded-full px-3 py-1 text-sm font-medium",
-            REG_TONE[reg.status],
-          )}
-        >
-          {reg.statusLabel}
-        </span>
       </div>
       <Steps reg={reg} />
 
       <div className="mt-8 space-y-6">
-        {flash && <Alert tone="success">{flash}</Alert>}
-
-        {reg.note && (
-          <Card title="Message from the committee">
-            <p className="text-sm whitespace-pre-line text-slate-700">
-              {reg.note}
-            </p>
-          </Card>
-        )}
-
-        {reg.status === "review" && (
-          <Alert tone="info">
-            Your abstract is under review. We will email you when there is a
-            decision.
-          </Alert>
-        )}
-        {reg.status === "withdrawn" && (
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-700 ring-1 ring-slate-200">
-            <span>
-              You withdrew this registration. You can register again while
-              registration is open.
-            </span>
-            <ButtonLink href={`/conferences/${reg.conference.slug}/register`}>
-              Register again
-            </ButtonLink>
-          </div>
-        )}
-        {reg.status === "rejected" && (
-          <Alert tone="info">
-            We are sorry: your abstract was not accepted this time.
-          </Alert>
-        )}
-        {reg.status === "confirmed" && (
-          <Alert tone="success">
-            Your registration is confirmed
-            {reg.paperId && ` (paper ${reg.paperId})`}. See you at{" "}
-            {reg.conference.short}!
-          </Alert>
-        )}
-
-        {reg.calendar && (
-          <Card title="Add to your calendar">
-            <p className="text-sm text-slate-600">
-              {reg.conference.short} · {reg.conference.dates}
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <CalendarLink href={reg.calendar.google} external>
-                Google Calendar
-              </CalendarLink>
-              <CalendarLink href={reg.calendar.outlook} external>
-                Outlook
-              </CalendarLink>
-              <CalendarLink href={reg.calendar.ics}>
-                Apple Calendar / other (.ics)
-              </CalendarLink>
-            </div>
-          </Card>
-        )}
+        <StatusPanel reg={reg} isNew={isNew} />
 
         {reg.canChangeAttendance && !editing && (
           <Card title="Who is attending">
@@ -626,19 +721,6 @@ export function RegistrationView({ id }: { id: string }) {
                 )
               }
             />
-          </Card>
-        )}
-        {reg.status === "payment_due" && !reg.canPay && (
-          <Alert tone="info">
-            Payment details will be shared with you soon.
-          </Alert>
-        )}
-        {reg.status === "payment_review" && (
-          <Card title="Payment">
-            <p className="text-sm text-slate-700">
-              We received your payment details on{" "}
-              {formatDate(reg.payment.paidAt)} and are verifying them.
-            </p>
           </Card>
         )}
 
@@ -800,6 +882,7 @@ export function RegistrationView({ id }: { id: string }) {
           </div>
         )}
       </div>
+      <Toast message={flash} onDone={clearFlash} />
     </Container>
   );
 }

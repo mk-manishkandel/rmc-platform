@@ -45,6 +45,8 @@ def create(reg: Registration) -> Registration:
     reg.save()
     reg.reference = next_reference(reg)
     reg.save(update_fields=["reference"])
+    if reg.status == S.CONFIRMED:
+        refresh_people(reg)
     transaction.on_commit(lambda: notify_participant(reg, "received"))
     transaction.on_commit(
         lambda: notify_committee(reg, "New abstract" if cat.presents_paper else "New registration")
@@ -65,9 +67,19 @@ def set_status(reg: Registration, new: str, *, email: bool = True) -> None:
     if new != S.CONFIRMED:
         reg.confirmed_at = None
     reg.save()
+    if S.CONFIRMED in (old, new):
+        refresh_people(reg)  # joins (or leaves) the badge list
     if email:
         event = "payment_failed" if (old, new) == (S.PAYMENT_REVIEW, S.PAYMENT_DUE) else new
         notify_participant(reg, event)
+
+
+def refresh_people(reg: Registration) -> None:
+    """Bring the conference's people list (badges) up to date once this change is saved."""
+    from . import people
+
+    conf = reg.conference
+    transaction.on_commit(lambda: people.sync(conf))
 
 
 # --- Email -----------------------------------------------------------------

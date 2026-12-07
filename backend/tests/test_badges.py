@@ -188,3 +188,21 @@ def test_presenters_and_co_authors_from_registrations_and_programme(listed):
     assert any("Co-author" in s for s in by_name["Asha Rai"].sources)
     # Ram Thapa co-authored Asha's paper but is also a moderator: the senior role wins.
     assert by_name["Ram Thapa"].role.key == "moderator"
+
+
+def test_confirming_a_registration_updates_the_people_list(
+    conf, api, django_capture_on_commit_callbacks
+):
+    from apps.conferences import registrations as flow
+
+    register(api, conf)
+    reg = Registration.objects.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        flow.set_status(reg, S.PAYMENT_DUE, email=False)
+    assert not conf.people.exists()
+    with django_capture_on_commit_callbacks(execute=True):
+        flow.set_status(reg, S.CONFIRMED, email=False)
+    assert conf.people.get().registration == reg
+    with django_capture_on_commit_callbacks(execute=True):
+        flow.set_status(reg, S.WITHDRAWN, email=False)
+    assert not conf.people.exists()
