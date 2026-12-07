@@ -81,8 +81,8 @@ def test_badges_pdf_pairs_fronts_and_backs(listed):
     people.sync(listed)
     pdf = badges_pdf(listed, list(listed.people.select_related("role", "conference")))
     reader = PdfReader(BytesIO(pdf))
-    assert len(reader.pages) == 6  # 5 people: 3 sheets, front + back each
-    assert round(float(reader.pages[0].mediabox.width)) == 842
+    assert len(reader.pages) == 3  # 5 people, two per page
+    assert round(float(reader.pages[0].mediabox.height)) == 842
 
 
 def test_print_action_and_detail_actions(listed, admin_client):

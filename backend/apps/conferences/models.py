@@ -115,14 +115,14 @@ class Conference(TimeStampedModel):
         upload_to="badge-templates/",
         blank=True,
         validators=[FileExtensionValidator(["svg"]), validate_svg],
-        help_text="A5 design with placeholders. Empty: the built-in design.",
+        help_text="A6 design (105 × 148 mm) with placeholders. Empty: the built-in design.",
     )
     badge_back = models.FileField(
         "Badge back (SVG)",
         upload_to="badge-templates/",
         blank=True,
         validators=[FileExtensionValidator(["svg"]), validate_svg],
-        help_text="The reverse side. Empty: the built-in design.",
+        help_text="The details panel, folded behind the front (A6, upright). Empty: built-in.",
     )
     notify_email = models.EmailField(
         "Notify email",

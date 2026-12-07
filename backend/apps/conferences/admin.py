@@ -246,9 +246,11 @@ class ConferenceAdmin(ModelAdmin):
             "<div style='max-width:46rem;line-height:1.6'>"
             "<p>1. Click <b>Update people list</b> (top right) to gather everyone from confirmed "
             "registrations, guests, keynotes, session chairs and moderators, panels and "
-            "committees. Then open {}, tick people and choose <b>Print badges</b>: A5 badges, "
-            "two per A4 page, front and back on alternate pages (print double-sided).</p>"
-            "<p>2. To use your own design, upload SVG files at A5 size (148 × 210 mm). Start "
+            "committees. Then open {}, tick people and choose <b>Print badges</b>: foldable A6 "
+            "badges, two per A4 page, printed single-sided. Cut the page down the middle and "
+            "fold each strip at the fold marks: the details panel sits behind the front.</p>"
+            "<p>2. To use your own design, upload SVG files at A6 size (105 × 148 mm), both "
+            "drawn upright (the back is turned over for you). Start "
             "from the built-in ones: <a href='{}' download class='text-primary-600 underline'>"
             "front</a> · <a href='{}' download class='text-primary-600 underline'>back</a>. "
             "Type these placeholders where text goes: "
@@ -691,7 +693,7 @@ class ConferencePersonAdmin(ModelAdmin):
             obj.registration.reference,
         )
 
-    @admin.action(description="Print badges (A5, two per A4, double-sided PDF)")
+    @admin.action(description="Print badges (foldable A6, two per A4 page)")
     def print_badges(self, request, queryset):
         from .badges import badges_pdf
 
