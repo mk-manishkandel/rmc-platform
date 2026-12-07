@@ -3,6 +3,7 @@
 All environment-specific values come from environment variables (see `.env.example`).
 """
 
+import mimetypes
 from pathlib import Path
 
 import environ
@@ -141,6 +142,8 @@ STATIC_ROOT = env("STATIC_ROOT", default=str(BASE_DIR / "staticfiles"))
 STATICFILES_DIRS = [BASE_DIR / "static"]
 MEDIA_ROOT = env("MEDIA_ROOT", default=str(BASE_DIR / "media"))
 # Media is private: never served by URL directly; downloads go through API views.
+# Slim images may lack a mime.types entry for WebP (conference photos).
+mimetypes.add_type("image/webp", ".webp")
 MEDIA_URL = "/api/media/"
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},

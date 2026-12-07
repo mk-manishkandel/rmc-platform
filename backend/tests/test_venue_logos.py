@@ -82,5 +82,5 @@ def test_conference_photos_are_public(client, settings, tmp_path):
     (tmp_path / "conferences").mkdir()
     (tmp_path / "conferences" / "bnrc-2022-1.webp").write_bytes(b"RIFF0000WEBPVP8 ")
     r = client.get("/api/media/conferences/bnrc-2022-1.webp")
-    assert r.status_code == 200
+    assert r.status_code == 200 and r["Content-Type"] == "image/webp"
     assert client.get("/api/media/conferences/missing.webp").status_code == 404
