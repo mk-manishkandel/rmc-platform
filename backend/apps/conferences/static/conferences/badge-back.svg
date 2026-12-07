@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- BIC conference badge, back (details panel). A6 portrait (105 x 148 mm), drawn upright:
-     it is turned upside down on the print so it reads the right way once folded.
+<!-- BIC conference badge, back (details panel). A6 portrait (105 x 148 mm), drawn upright
+     and printed to the right of the front, ready to fold behind it.
      Same placeholders as the front. -->
 <svg xmlns="http://www.w3.org/2000/svg" width="105mm" height="148mm" viewBox="0 0 105 148"
      font-family="Noto Sans, DejaVu Sans, Liberation Sans, sans-serif">

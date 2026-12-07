@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!-- BIC conference badge, front. A6 portrait (105 x 148 mm); units are millimetres.
-     Printed with the back panel above it on one strip: fold along the line and the back
-     sits behind the front. Two badges per A4 page.
+     Printed with the back panel to its right on one card: fold down the middle and the back
+     sits behind the front. Two badges per A4 page, one above the other.
      Placeholders: {{name}} {{role}} {{role_colour}} {{designation}} {{affiliation}}
      {{country}} {{paper_id}} {{paper_label}} {{paper_title}} {{code}} {{conference}}
      {{conference_name}} {{edition}} {{dates}} {{venue}} {{theme}} {{website}}.

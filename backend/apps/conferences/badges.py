@@ -1,5 +1,5 @@
 """Badges from SVG templates: fill in each person's details and lay out foldable A6 badges,
-front and back on one strip, two strips to an A4 page (printed single-sided).
+front and back side by side on one card, two cards to an A4 page (printed single-sided).
 
 Templates use {{placeholders}} in text and attributes (see static/conferences/badge-front.svg).
 An element with id="qr" becomes a QR code of the same size. Text that would run wider than
@@ -232,66 +232,68 @@ def to_pdf(svg_bytes: bytes) -> bytes:
 
 # --- Layout ------------------------------------------------------------------
 #
-# A4 portrait holds two badge strips side by side. Each strip is an A6 front (bottom half)
-# and an A6 back (top half, upside down) sharing a fold line across the middle of the
-# page: cut the page down the middle, fold each strip, and the back reads the right way
-# up behind the front. Printed single-sided. The outer edges keep a small margin because
-# most printers cannot print to the edge of the paper.
+# A4 portrait holds two badges, one above the other. Each badge is an A6 front (left) and
+# an A6 back (right) side by side, sharing a fold line down the middle of the page: cut
+# the page across the middle, fold each card like a greeting card, and the back sits
+# behind the front, the right way up. Printed single-sided. The outer edges keep a small
+# margin because most printers cannot print to the edge of the paper. The two cards meet
+# at the middle of the page, so one cut across separates them.
 
 MM = 72 / 25.4
-MARGIN = 5 * MM  # at the top and bottom edges of the page
+MARGIN = 5 * MM  # at the left and right edges of the page
 
 
 def _guides(boxes: list[tuple[float, float, float, float]]) -> PageObject:
-    """Cut marks at the corners of each badge strip and tick marks at the fold."""
+    """Cut marks at the corners of each card and tick marks at the fold."""
     w, h = A4_PORTRAIT
-    tick = 4 * MM
+    tick = 3 * MM
     lines = []
-    for x0, y0, x1, y1 in boxes:  # PDF points, origin bottom left
-        for x in (x0, x1):
-            lines.append((x, h - y1 - tick - 1, x, h - y1 - 1))  # above the strip
-            lines.append((x, h - y0 + 1, x, h - y0 + tick + 1))  # below the strip
-        mid = h / 2
-        lines.append((x0 - tick - 1, mid, x0 - 1, mid))
-        lines.append((x1 + 1, mid, x1 + tick + 1, mid))
+    for x0, y0, x1, y1 in boxes:  # SVG coordinates, origin top left
+        for y in (y0, y1):
+            lines.append((x0 - tick - 1, y, x0 - 1, y))
+            lines.append((x1 + 1, y, x1 + tick + 1, y))
+        mid = w / 2
+        lines.append((mid, y0 - tick - 1, mid, y0 - 1))
+        lines.append((mid, y1 + 1, mid, y1 + tick + 1))
     body = "".join(
         f'<line x1="{a:.2f}" y1="{b:.2f}" x2="{c:.2f}" y2="{d:.2f}"/>' for a, b, c, d in lines
     )
     svg = (
         f'<svg xmlns="{SVG_NS}" width="{w}pt" height="{h}pt" viewBox="0 0 {w} {h}">'
-        f'<g stroke="#9ca3af" stroke-width="0.5">{body}</g>'
-        f'<text x="{w / 2}" y="{h / 2 - 3}" text-anchor="middle" font-size="5" '
-        f'font-family="sans-serif" fill="#9ca3af">fold</text></svg>'
+        f'<g stroke="#9ca3af" stroke-width="0.5">{body}</g></svg>'
     )
     return PdfReader(BytesIO(to_pdf(svg.encode()))).pages[0]
 
 
-def _sheet(strips: list[tuple[bytes, bytes] | None]) -> PageObject:
+def _sheet(cards: list[tuple[bytes, bytes] | None]) -> PageObject:
     w, h = A4_PORTRAIT
     page = PageObject.create_blank_page(width=w, height=h)
-    col_w, panel_h = w / 2, h / 2 - MARGIN
+    panel_w, row_h = w / 2 - MARGIN, h / 2 - MARGIN
     boxes = []
-    for i, strip in enumerate(strips):
-        if strip is None:
+    for i, card in enumerate(cards):
+        if card is None:
             continue
-        front, back = (PdfReader(BytesIO(pdf)).pages[0] for pdf in strip)
+        front, back = (PdfReader(BytesIO(pdf)).pages[0] for pdf in card)
         sw, sh = float(front.mediabox.width), float(front.mediabox.height)
-        scale = min(col_w / sw, panel_h / sh)
+        scale = min(panel_w / sw, row_h / sh)
         bw, bh = sw * scale, sh * scale
-        x0 = i * col_w + (col_w - bw) / 2
-        # Front: its top edge on the fold.
-        page.merge_transformed_page(front, Transformation().scale(scale).translate(x0, h / 2 - bh))
-        # Back: turned half a turn, its top edge on the fold too.
+        # Both cards meet at the middle of the page, so one cut separates them.
+        bottom = h / 2 if i == 0 else h / 2 - bh  # PDF origin is bottom left
+        # Front: its right edge on the fold.
+        page.merge_transformed_page(
+            front, Transformation().scale(scale).translate(w / 2 - bw, bottom)
+        )
+        # Back: its left edge on the fold.
         bsw, bsh = float(back.mediabox.width), float(back.mediabox.height)
-        bscale = min(col_w / bsw, panel_h / bsh)
+        bscale = min(panel_w / bsw, row_h / bsh)
         page.merge_transformed_page(
             back,
             Transformation()
             .scale(bscale)
-            .rotate(180)
-            .translate(i * col_w + (col_w + bsw * bscale) / 2, h / 2 + bsh * bscale),
+            .translate(w / 2, h / 2 if i == 0 else h / 2 - bsh * bscale),
         )
-        boxes.append((x0, h / 2 - bh, x0 + bw, h / 2 + bh))
+        top = h - bottom - bh
+        boxes.append((w / 2 - bw, top, w / 2 + bsw * bscale, top + bh))
     page.merge_page(_guides(boxes))
     return page
 
@@ -318,7 +320,7 @@ def sample_people(conference: Conference) -> list[ConferencePerson]:
 
 
 def badges_pdf(conference: Conference, people: list[ConferencePerson]) -> bytes:
-    """Foldable A6 badges, two strips (front + back) per A4 page, single-sided."""
+    """Foldable A6 badges, two cards (front + back side by side) per A4 page, single-sided."""
     front = template_text(conference.badge_front, "badge-front.svg")
     back = template_text(conference.badge_back, "badge-back.svg")
     cache: dict[bytes, bytes] = {}
@@ -332,8 +334,8 @@ def badges_pdf(conference: Conference, people: list[ConferencePerson]) -> bytes:
     out = PdfWriter()
     for i in range(0, len(people), 2):
         pair = people[i : i + 2]
-        strips = [(render(front, p), render(back, p)) for p in pair]
-        out.add_page(_sheet(strips + [None] * (2 - len(strips))))
+        cards = [(render(front, p), render(back, p)) for p in pair]
+        out.add_page(_sheet(cards + [None] * (2 - len(cards))))
     buf = BytesIO()
     out.write(buf)
     return buf.getvalue()
