@@ -113,6 +113,7 @@ def load(get_model, path: Path = DATA) -> int:
                 chair=s.get("chair", ""),
                 moderator=s.get("moderator", ""),
                 online=s.get("online", False),
+                # Old format; migration 0004 adds the Presenter column.
                 papers="\n".join(
                     " | ".join([p[2], p[0], p[1]] if len(p) > 2 and p[2] else [p[0], p[1]])
                     for p in s["papers"]

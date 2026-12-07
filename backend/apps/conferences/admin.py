@@ -54,12 +54,12 @@ class ProgramInline(Inline):
 
 PAPERS = RowsWidget(
     [
-        ("Paper ID", "IA-01", "6.5rem"),
-        ("Authors", "Presenting author first", "30%"),
+        ("Paper ID", "optional", "6.5rem"),
+        ("Presenter", "Who presents", "17%"),
+        ("Authors", "if more than the presenter", "22%"),
         ("Title", "Paper title", ""),
     ],
     item="paper",
-    optional_first=True,
 )
 PANELLISTS = RowsWidget(
     [("Name", "Prof. Dr. …", "40%"), ("Affiliation", "University, country", "")],

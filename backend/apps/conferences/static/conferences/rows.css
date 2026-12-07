@@ -33,3 +33,4 @@
 .rows-count { font-size: 0.75rem; color: #64748b; margin-left: auto; }
 /* The admin caps field width for single inputs; a table needs the room. */
 div:has(> .rows-widget) { max-width: none !important; }
+.rows-table textarea::placeholder { color: #cbd5e1; font-style: italic; }

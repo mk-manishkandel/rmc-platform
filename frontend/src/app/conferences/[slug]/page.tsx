@@ -63,9 +63,9 @@ function SessionCard({ s }: { s: Session }) {
           <span className="font-medium text-slate-800">{s.moderator}</span>
         </p>
         <ol className="mt-4 divide-y divide-slate-100">
-          {s.papers.map(([authors, title, id]) => (
+          {s.papers.map(([authors, title, id, presenter]) => (
             <li
-              key={title + authors}
+              key={(id ?? "") + title}
               className="py-2.5 sm:grid sm:grid-cols-[14rem_1fr] sm:gap-4"
             >
               <span className="text-sm text-slate-500">
@@ -74,9 +74,22 @@ function SessionCard({ s }: { s: Session }) {
                     {id}
                   </span>
                 )}
-                {authors}
+                {presenter ? (
+                  <span className="font-medium text-slate-700">
+                    {presenter}
+                  </span>
+                ) : (
+                  authors
+                )}
               </span>
-              <span className="block text-slate-900">{title}</span>
+              <span className="block text-slate-900">
+                {title}
+                {presenter && authors && authors !== presenter && (
+                  <span className="mt-0.5 block text-sm text-slate-500">
+                    {authors}
+                  </span>
+                )}
+              </span>
             </li>
           ))}
         </ol>

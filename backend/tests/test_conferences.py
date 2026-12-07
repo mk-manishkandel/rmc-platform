@@ -53,13 +53,14 @@ def test_papers_and_panellists_are_typed_one_per_line(client):
         number="I-A",
         title="AI",
         when="Day 1",
-        papers="IA-01 | Sita Sharma, Ram Thapa | A study of AI\n\nRam Thapa | No ID here\n",
+        papers="IA-01 | Sita Sharma | Sita Sharma, Ram Thapa | A study of AI\n\n"
+        " | Ram Thapa |  | No ID or co-authors\n",
     )
     conf.panels.create(title="Panel", members="Dr. A | Uni X\nMr. B")
     d = client.get("/api/v1/conferences/bicic-2027/").json()
     assert d["sessions"][0]["papers"] == [
-        ["Sita Sharma, Ram Thapa", "A study of AI", "IA-01"],
-        ["Ram Thapa", "No ID here"],
+        ["Sita Sharma, Ram Thapa", "A study of AI", "IA-01", "Sita Sharma"],
+        ["", "No ID or co-authors", "", "Ram Thapa"],
     ]
     assert d["panels"][0]["members"] == [
         {"name": "Dr. A", "affiliation": "Uni X"},
@@ -120,3 +121,17 @@ def test_session_papers_use_the_table_editor(admin_client, settings):
     r = admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/")
     assert r.content.count(b'class="rows-widget"') >= 12 + 2
     assert b"conferences/rows.js" in r.content
+
+
+def test_archive_papers_got_a_presenter(client):
+    """Migration 0004: one listed name becomes the presenter; lists keep all authors."""
+    s26 = client.get("/api/v1/conferences/bicic-2026/").json()["sessions"][0]["papers"][0]
+    assert s26 == ["", s26[1], "IA-01", "Vishranti Raut"]
+    p25 = [
+        p
+        for s in client.get("/api/v1/conferences/bicic-2025/").json()["sessions"]
+        for p in s["papers"]
+    ]
+    multi = [p for p in p25 if " and " in p[0] or "," in p[0]]
+    assert multi and all(p[3] and p[0].startswith(p[3]) for p in multi)
+    assert all(p[3] for p in p25)

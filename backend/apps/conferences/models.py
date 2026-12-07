@@ -204,22 +204,27 @@ class Session(Ordered):
     online = models.BooleanField(default=False)
     papers = models.TextField(
         blank=True,
-        help_text="One row per paper; the paper ID is optional. Presenting author first.",
+        help_text="One row per paper. Only the title is required.",
     )
 
     def __str__(self) -> str:
         return f"{self.number} {self.title}"
 
     def paper_rows(self) -> list[list[str]]:
+        """[authors, title, id, presenter] for each line "ID | Presenter | Authors | Title"."""
         rows = []
         for line in lines(self.papers):
             parts = split_row(line)
-            if len(parts) >= 3:
-                rows.append([parts[1], " | ".join(parts[2:]), parts[0]])
+            if len(parts) >= 4:
+                pid, presenter, authors = parts[:3]
+                title = " | ".join(parts[3:])
+            elif len(parts) == 3:  # older lines: ID | Authors | Title
+                pid, presenter, authors, title = parts[0], "", parts[1], parts[2]
             elif len(parts) == 2:
-                rows.append(parts)
+                pid, presenter, authors, title = "", "", parts[0], parts[1]
             else:
-                rows.append(["", parts[0]])
+                pid, presenter, authors, title = "", "", "", parts[0]
+            rows.append([authors, title, pid, presenter])
         return rows
 
 

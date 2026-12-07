@@ -17,8 +17,13 @@ export type Person = {
   photo?: string;
 };
 
-/** Authors (presenting author first), title, and the paper ID when there is one. */
-export type Paper = [authors: string, title: string, id?: string];
+/** Authors, title, paper ID and presenter; any but the title may be empty. */
+export type Paper = [
+  authors: string,
+  title: string,
+  id?: string,
+  presenter?: string,
+];
 
 export type Session = {
   number: string;
