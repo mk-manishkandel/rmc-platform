@@ -22,6 +22,9 @@ MAX_UPLOAD = 15 * 1024 * 1024
 
 
 def validate_image(upload) -> None:
+    # Only new uploads: files already stored were checked when they were uploaded.
+    if getattr(upload, "_committed", False):
+        return
     if upload.size > MAX_UPLOAD:
         raise ValidationError("The image must be smaller than 15 MB.")
 
@@ -101,6 +104,18 @@ class Ordered(models.Model):
     class Meta:
         abstract = True
         ordering = ["order", "id"]
+
+    def save(self, *args, **kwargs):
+        # A row added in the admin has no position yet: put it after the others.
+        if self._state.adding and not self.order and self.conference_id:
+            last = (
+                type(self)
+                .objects.filter(conference_id=self.conference_id)
+                .aggregate(m=models.Max("order"))["m"]
+            )
+            if last is not None:
+                self.order = last + 1
+        super().save(*args, **kwargs)
 
 
 class Stat(Ordered):
@@ -189,8 +204,7 @@ class Session(Ordered):
     online = models.BooleanField(default=False)
     papers = models.TextField(
         blank=True,
-        help_text="One paper per line: Paper ID | Authors | Title. The ID is optional "
-        "(Authors | Title).",
+        help_text="One row per paper; the paper ID is optional. Presenting author first.",
     )
 
     def __str__(self) -> str:
@@ -215,9 +229,7 @@ class Panel(Ordered):
     when = models.CharField(max_length=80, blank=True)
     text = models.TextField("Description", blank=True)
     moderator = models.CharField(max_length=150, blank=True)
-    members = models.TextField(
-        "Panellists", blank=True, help_text="One per line: Name | Affiliation"
-    )
+    members = models.TextField("Panellists", blank=True, help_text="One row per panellist.")
 
     def __str__(self) -> str:
         return self.title

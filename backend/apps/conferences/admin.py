@@ -15,6 +15,7 @@ from .models import (
     Speaker,
     Stat,
 )
+from .widgets import RowsWidget
 
 
 class Inline(TabularInline):
@@ -51,8 +52,29 @@ class ProgramInline(Inline):
     fields = ["day", "time", "item", "who", "order"]
 
 
+PAPERS = RowsWidget(
+    [
+        ("Paper ID", "IA-01", "6.5rem"),
+        ("Authors", "Presenting author first", "30%"),
+        ("Title", "Paper title", ""),
+    ],
+    item="paper",
+    optional_first=True,
+)
+PANELLISTS = RowsWidget(
+    [("Name", "Prof. Dr. …", "40%"), ("Affiliation", "University, country", "")],
+    item="panellist",
+)
+
+
 class SessionInline(StackedInline):
     model = Session
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "papers":
+            kwargs["widget"] = PAPERS
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     extra = 0
     tab = True
     ordering_field = "order"
@@ -68,6 +90,12 @@ class SessionInline(StackedInline):
 
 class PanelInline(StackedInline):
     model = Panel
+
+    def formfield_for_dbfield(self, db_field, request, **kwargs):
+        if db_field.name == "members":
+            kwargs["widget"] = PANELLISTS
+        return super().formfield_for_dbfield(db_field, request, **kwargs)
+
     extra = 0
     tab = True
     ordering_field = "order"

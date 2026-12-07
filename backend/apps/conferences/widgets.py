@@ -1,0 +1,42 @@
+"""A small table editor for text typed one row per line ("a | b | c").
+
+The field is still stored as plain lines, so nothing else changes; the widget
+only makes it easier to read and edit. Without JavaScript the plain textarea
+shows instead.
+"""
+
+import json
+
+from django import forms
+
+
+class RowsWidget(forms.Textarea):
+    template_name = "conferences/rows_widget.html"
+
+    def __init__(self, columns, item="row", optional_first=False, attrs=None):
+        """columns: [(label, placeholder, width)], width a CSS length or "" for flexible.
+
+        optional_first: the first column may be empty and is then left out of the
+        line (a paper without an ID is stored as "Authors | Title").
+        """
+        super().__init__(attrs)
+        self.columns = columns
+        self.item = item
+        self.optional_first = optional_first
+
+    def get_context(self, name, value, attrs):
+        ctx = super().get_context(name, value, attrs)
+        ctx["rows_config"] = json.dumps(
+            {
+                "columns": [
+                    {"label": c[0], "placeholder": c[1], "width": c[2]} for c in self.columns
+                ],
+                "item": self.item,
+                "optionalFirst": self.optional_first,
+            }
+        )
+        return ctx
+
+    class Media:
+        css = {"all": ["conferences/rows.css"]}
+        js = ["conferences/rows.js"]

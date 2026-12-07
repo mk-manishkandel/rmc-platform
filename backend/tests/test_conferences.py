@@ -91,3 +91,32 @@ def test_admin_pages_render(admin_client, settings):
     assert admin_client.get("/admin/conferences/conference/add/").status_code == 200
     r = admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/")
     assert r.status_code == 200 and b"IA-01 | Vishranti Raut" in r.content
+
+
+def test_rows_added_later_go_to_the_end():
+    conf = make()
+    a = Session.objects.create(conference=conf, number="I-A", title="A", when="Day 1")
+    b = Session.objects.create(conference=conf, number="I-B", title="B", when="Day 1")
+    assert (a.order, b.order) == (0, 1)
+    assert [s.number for s in conf.sessions.all()] == ["I-A", "I-B"]
+
+
+def test_saving_does_not_need_old_photo_files(settings, tmp_path):
+    """Photos whose files are missing on disk must not block saving other changes."""
+    from apps.conferences.models import validate_image
+
+    settings.MEDIA_ROOT = tmp_path
+    conf = Conference.objects.get(slug="bnrc-2021")
+    for photo in conf.photos.all():
+        validate_image(photo.image)  # already stored: not re-read, so no error
+    conf.photos.first().save()
+
+
+def test_session_papers_use_the_table_editor(admin_client, settings):
+    settings.STORAGES = settings.STORAGES | {
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+    }
+    conf = Conference.objects.get(slug="bicic-2026")
+    r = admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/")
+    assert r.content.count(b'class="rows-widget"') >= 12 + 2
+    assert b"conferences/rows.js" in r.content
