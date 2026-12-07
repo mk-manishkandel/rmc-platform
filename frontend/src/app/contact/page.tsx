@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
+import { ContactForm } from "@/components/contact-form";
 import { StaticPage } from "@/components/static-page";
 
 export const metadata: Metadata = {
@@ -50,7 +51,12 @@ const TOPICS = [
   },
 ];
 
-export default function ContactPage() {
+export default async function ContactPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ topic?: string }>;
+}) {
+  const { topic } = await searchParams;
   return (
     <StaticPage
       title="Contact"
@@ -86,6 +92,16 @@ export default function ContactPage() {
           </p>
         </div>
       </div>
+
+      <section id="write" className="scroll-mt-24">
+        <h2>Send us a message</h2>
+        <p className="mt-2">
+          Write to the Research Management Cell here and we will reply by email.
+        </p>
+        <div className="mt-4">
+          <ContactForm topic={topic} />
+        </div>
+      </section>
 
       <section>
         <h2>What to write to us about</h2>

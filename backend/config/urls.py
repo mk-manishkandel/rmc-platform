@@ -3,6 +3,7 @@ from django.urls import include, path, re_path
 from drf_spectacular.views import SpectacularAPIView, SpectacularSwaggerView
 
 from apps.accounts.views import MeView
+from apps.core.contact import ContactView
 from apps.core.views import HealthView
 from apps.venues.views import public_media
 
@@ -11,6 +12,7 @@ admin.site.site_title = "RMC admin"
 
 api_v1 = [
     path("me/", MeView.as_view(), name="me"),
+    path("contact/", ContactView.as_view(), name="contact"),
     path("", include("apps.venues.urls")),
     path("", include("apps.publishing.urls")),
     path("", include("apps.submissions.urls")),

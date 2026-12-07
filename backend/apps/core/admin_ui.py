@@ -32,6 +32,13 @@ def new_submissions_badge(request) -> str:
     return str(n) if n else ""
 
 
+def new_messages_badge(request) -> str:
+    from apps.core.models import ContactMessage
+
+    n = ContactMessage.objects.filter(status=ContactMessage.Status.NEW).count()
+    return str(n) if n else ""
+
+
 def navigation(request) -> list[dict]:
     """Sidebar grouped by task rather than by Django app."""
     link = reverse_lazy
@@ -57,6 +64,13 @@ def navigation(request) -> list[dict]:
                     "link": link("admin:submissions_submission_changelist"),
                     "permission": _perm("submissions.view_submission"),
                     "badge": "apps.core.admin_ui.new_submissions_badge",
+                },
+                {
+                    "title": "Contact messages",
+                    "icon": "mail",
+                    "link": link("admin:core_contactmessage_changelist"),
+                    "permission": _perm("core.view_contactmessage"),
+                    "badge": "apps.core.admin_ui.new_messages_badge",
                 },
             ],
         },

@@ -182,7 +182,9 @@ REST_FRAMEWORK = {
         "rest_framework.throttling.AnonRateThrottle",
         "rest_framework.throttling.UserRateThrottle",
     ],
-    "DEFAULT_THROTTLE_RATES": {"anon": "120/min", "user": "600/min"},
+    "DEFAULT_THROTTLE_RATES": {"anon": "120/min", "user": "600/min", "contact": "5/hour"},
+    # Traefik is the one proxy in front: the client is the last X-Forwarded-For entry.
+    "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
 }
 
 SPECTACULAR_SETTINGS = {
@@ -320,5 +322,8 @@ LOGGING = {
         "celery": {"handlers": ["console", "mail_admins"], "propagate": False},
     },
 }
+# Where contact-form messages are sent (replies go straight to the sender).
+CONTACT_EMAIL = env("CONTACT_EMAIL", default="research@bostoncollege.edu.np")
+
 # Who gets an email when the site hits a server error: ADMINS=a@x.np,b@y.np
 ADMINS = [(addr, addr) for addr in env.list("ADMINS", default=[])]

@@ -13,7 +13,7 @@ const a = "text-brand-700 hover:underline";
 
 export default function PrivacyPage() {
   return (
-    <StaticPage title="Privacy Policy" updated="6 December 2026">
+    <StaticPage title="Privacy Policy" updated="7 December 2026">
       <p>
         This policy explains how the Research Management Cell (RMC) of Boston
         International College (&ldquo;BIC&rdquo;, &ldquo;we&rdquo;) handles
@@ -50,6 +50,12 @@ export default function PrivacyPage() {
           <strong>Co-authors:</strong> the names, email addresses, affiliations,
           countries and ORCID iDs you enter for your co-authors. Please make
           sure they agree to this.
+        </li>
+        <li>
+          <strong>Messages to us:</strong> if you use the contact form, your
+          name, email address, phone number if given, and your message, with the
+          IP address it was sent from (to stop abuse). We use them only to
+          answer you.
         </li>
         <li>
           <strong>Technical data:</strong> IP address, browser type and the

@@ -46,15 +46,12 @@ export default function ConferencesPage() {
               The call for papers for the next BIC conference will be published
               here, with online abstract submission.
             </p>
-            <p className="mt-3 text-sm text-brand-100">
-              Questions:{" "}
-              <a
-                href="mailto:research@bostoncollege.edu.np"
-                className="font-medium text-white underline underline-offset-2"
-              >
-                research@bostoncollege.edu.np
-              </a>
-            </p>
+            <Link
+              href="/contact?topic=conference#write"
+              className="mt-4 inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-2 text-sm font-medium text-brand-900 hover:bg-brand-50"
+            >
+              Ask a question
+            </Link>
           </div>
           <dl className="grid grid-cols-2 gap-4 rounded-2xl border border-slate-200 p-6 text-sm">
             <div>

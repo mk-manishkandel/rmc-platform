@@ -7,13 +7,52 @@ from django.contrib.sites.admin import SiteAdmin as BaseSiteAdmin
 from django.contrib.sites.models import Site
 from unfold.admin import ModelAdmin
 
-from .models import Keyword
+from .models import ContactMessage, Keyword
 
 
 @admin.register(Keyword)
 class KeywordAdmin(ModelAdmin):
     search_fields = ["name"]
     list_display = ["name", "slug"]
+
+
+@admin.register(ContactMessage)
+class ContactMessageAdmin(ModelAdmin):
+    list_display = ["subject", "name", "email", "topic", "status", "created_at"]
+    list_filter = ["status", "topic", "created_at"]
+    search_fields = ["name", "email", "subject", "message"]
+    readonly_fields = [
+        "name",
+        "email",
+        "phone",
+        "topic",
+        "subject",
+        "message",
+        "user",
+        "ip_address",
+        "created_at",
+    ]
+    fields = [
+        ("name", "email", "phone"),
+        ("topic", "created_at"),
+        "subject",
+        "message",
+        ("user", "ip_address"),
+        "status",
+        "notes",
+    ]
+    actions = ["mark_answered", "mark_closed"]
+
+    def has_add_permission(self, request) -> bool:
+        return False
+
+    @admin.action(description="Mark as answered")
+    def mark_answered(self, request, queryset):
+        queryset.update(status=ContactMessage.Status.ANSWERED)
+
+    @admin.action(description="Mark as closed (no reply needed)")
+    def mark_closed(self, request, queryset):
+        queryset.update(status=ContactMessage.Status.CLOSED)
 
 
 def _retheme(model, base_admin):
