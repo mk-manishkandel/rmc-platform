@@ -36,7 +36,12 @@ import { api, goToLogin } from "@/lib/client";
 import { photoUrl } from "@/lib/conferences";
 import { countryName } from "@/lib/countries";
 import { cn, formatDate } from "@/lib/format";
-import { isAttending, money, type Registration } from "@/lib/registrations";
+import {
+  isAttending,
+  money,
+  sessionText,
+  type Registration,
+} from "@/lib/registrations";
 
 function Card({
   title,
@@ -115,7 +120,7 @@ type Look = {
 
 function look(reg: Registration, isNew: boolean): Look {
   const c = reg.conference;
-  const paper = reg.paperId ? ` Paper ${reg.paperId}.` : "";
+  const paper = reg.paperId && !reg.session ? ` Paper ${reg.paperId}.` : "";
   switch (reg.status) {
     case "review":
       return {
@@ -195,6 +200,17 @@ function StatusPanel({ reg, isNew }: { reg: Registration; isNew: boolean }) {
         <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
           <p className="mt-1 text-sm text-slate-600">{text}</p>
+          {reg.session && reg.status === "confirmed" && (
+            <p className="mt-3 inline-flex flex-wrap items-center gap-x-2 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-800 ring-1 ring-slate-200">
+              <span className="font-medium">
+                {reg.paperId ? `Paper ${reg.paperId}` : "Your paper"}
+              </span>
+              <span className="text-slate-400" aria-hidden>
+                ·
+              </span>
+              {sessionText(reg.session)}
+            </p>
+          )}
           {isNew && reg.status !== "withdrawn" && (
             <p className="mt-1 text-sm text-slate-500">
               We have emailed you a copy. Reference {reg.reference}.
@@ -786,6 +802,13 @@ export function RegistrationView({ id }: { id: string }) {
                 <Row k="Country" v={countryName(reg.country)} />
                 <Row k="Phone" v={reg.phone} />
                 <Row k="Track" v={reg.track} />
+                <Row
+                  k="Session"
+                  v={
+                    reg.session &&
+                    `${sessionText(reg.session)}${reg.status === "confirmed" ? "" : " (provisional until your payment is confirmed)"}`
+                  }
+                />
                 <Row
                   k="Authors"
                   v={

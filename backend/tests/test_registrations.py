@@ -239,7 +239,7 @@ def test_admin_status_change_emails(admin_client, api, conf):
     assert admin_client.get("/admin/conferences/registration/").status_code == 200
     url = f"/admin/conferences/registration/{reg.pk}/change/"
     page = admin_client.get(url)
-    assert page.status_code == 200 and b"Asha Rai | Asha Rai and Ram Thapa | Nepal" in page.content
+    assert page.status_code == 200 and b"Order in session" in page.content
     assert admin_client.get("/admin/conferences/paymentmethod/").status_code == 200
     assert admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/").status_code == 200
 
@@ -442,3 +442,116 @@ def test_fee_is_for_each_attending_author(
     assert r.status_code == 403
     r = admin_client.get(f"/admin/conferences/registration/{obj.pk}/change/")
     assert "3 attending" in r.content.decode()
+
+
+def test_papers_go_into_sessions(api, conf, admin_client, django_capture_on_commit_callbacks):
+    from apps.conferences import registrations as flow
+    from apps.conferences.models import Session
+
+    ia = Session.objects.create(
+        conference=conf, number="I-A", title="Finance", when="Day 1", room="Hall 2",
+        papers="IA-01 | Typed Person | Typed Person | Nepal | An invited paper",
+    )  # fmt: skip
+    ib = Session.objects.create(conference=conf, number="I-B", title="IT", when="Day 1")
+    register(api, conf)
+    reg = Registration.objects.get()
+    url = "/admin/conferences/registration/"
+
+    # Not accepted yet: cannot be placed.
+    r = admin_client.post(url, {"action": "put_in_session", "_selected_action": [reg.pk]})
+    assert r.status_code == 302 and Registration.objects.get().session is None
+
+    flow.set_status(reg, S.PAYMENT_DUE, email=False)
+    r = admin_client.post(url, {"action": "put_in_session", "_selected_action": [reg.pk]})
+    assert r.status_code == 200 and b"Put 1 paper in a session" in r.content
+    r = admin_client.post(
+        url,
+        {"action": "put_in_session", "_selected_action": [reg.pk], "apply": "yes",
+         "session": ia.pk},
+    )  # fmt: skip
+    reg.refresh_from_db()
+    assert reg.session == ia and reg.paper_id == "IA-02"  # IA-01 is a typed row
+
+    # Not confirmed: not in the public programme yet.
+    papers = client_get_sessions(admin_client, conf)
+    assert [p[2] for p in papers["I-A"]] == ["IA-01"]
+    with django_capture_on_commit_callbacks(execute=True):
+        flow.set_status(reg, S.CONFIRMED)
+    assert "Paper IA-02: Session I-A: Finance · Day 1 · Hall 2" in mail.outbox[-1].body
+    papers = client_get_sessions(admin_client, conf)
+    assert [p[2] for p in papers["I-A"]] == ["IA-02", "IA-01"]
+    assert papers["I-A"][0][3] == "Asha Rai"
+
+    # Moving a confirmed paper re-numbers it and tells the participant.
+    with django_capture_on_commit_callbacks(execute=True):
+        flow.place(reg, ib)
+    reg.refresh_from_db()
+    assert reg.paper_id == "IB-01" and "placed in the programme" in mail.outbox[-1].body
+    me = api.get(f"/api/v1/registrations/{reg.pk}/").json()
+    assert me["session"]["number"] == "I-B"
+    assert conf.people.get(registration=reg).paper_id == "IB-01"
+
+    # The session page: reorder, take out.
+    r = admin_client.get(f"/admin/conferences/session/{ib.pk}/change/")
+    assert r.status_code == 200 and reg.reference.encode() in r.content
+    r = admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/")
+    assert b"Arrange papers" in r.content
+
+    # Withdrawing takes it out of the programme.
+    flow.set_status(reg, S.WITHDRAWN, email=False)
+    reg.refresh_from_db()
+    assert reg.session is None
+
+
+def client_get_sessions(client, conf):
+    data = client.get(f"/api/v1/conferences/{conf.slug}/").json()
+    return {s["number"]: s["papers"] for s in data["sessions"]}
+
+
+def form_data(response):
+    """The POST data the admin change form would send as it stands."""
+    data = {}
+    adminform = response.context["adminform"]
+    for name in adminform.form.fields:
+        value = adminform.form[name].value()
+        if value is not None and name != "add":
+            data[name] = value
+    for inline in response.context["inline_admin_formsets"]:
+        fs = inline.formset
+        for k, v in fs.management_form.initial.items():
+            data[f"{fs.prefix}-{k}"] = v
+        for f in fs.forms:
+            for name in f.fields:
+                v = f[name].value()
+                if v is not None and v is not False:
+                    data[f"{f.prefix}-{name}"] = v
+    return data
+
+
+def test_session_page_adds_orders_and_takes_out(api, conf, admin_client, django_user_model):
+    from apps.conferences import registrations as flow
+    from apps.conferences.models import Session
+
+    ia = Session.objects.create(conference=conf, number="I-A", title="Finance", when="Day 1")
+    register(api, conf)
+    other = django_user_model.objects.create_user(email="o@example.com", password="x-Strong-1")
+    api.force_login(other)
+    register(api, conf, title="Second paper")
+    a, b = Registration.objects.order_by("pk")
+    for reg in (a, b):
+        flow.set_status(reg, S.CONFIRMED, email=False)
+    url = f"/admin/conferences/session/{ia.pk}/change/"
+    r = admin_client.get(url)
+    data = form_data(r) | {"add": [a.pk, b.pk]}
+    r = admin_client.post(url, data)
+    assert r.status_code == 302, r.content[:2000]
+    a.refresh_from_db(), b.refresh_from_db()
+    assert (a.session, a.paper_id, b.paper_id) == (ia, "IA-01", "IA-02")
+
+    data = form_data(admin_client.get(url))
+    rows = {data[k]: k.rsplit("-", 1)[0] for k in data if k.endswith("-id")}
+    data[f"{rows[a.pk]}-session_order"] = 5  # a goes after b
+    data[f"{rows[b.pk]}-remove"] = "on"
+    assert admin_client.post(url, data).status_code == 302
+    a.refresh_from_db(), b.refresh_from_db()
+    assert a.session_order == 5 and b.session is None

@@ -9,6 +9,7 @@ from django.utils.html import format_html, format_html_join
 from django.utils.safestring import mark_safe
 from unfold.admin import ModelAdmin, StackedInline, TabularInline
 from unfold.decorators import action, display
+from unfold.widgets import UnfoldAdminCheckboxSelectMultipleWidget
 
 from apps.core.countries import COUNTRIES
 
@@ -106,9 +107,25 @@ class SessionInline(StackedInline):
         ("number", "when", "online"),
         "title",
         ("room", "chair", "moderator"),
+        "registered",
         "papers",
         "order",
     ]
+    readonly_fields = ["registered"]
+
+    @display(description="Papers from registrations")
+    def registered(self, obj):
+        if not obj or not obj.pk:
+            return "Save the session first; then put registered papers in it."
+        n = obj.registered_papers.count()
+        confirmed = obj.registered_papers.filter(status="confirmed").count()
+        return format_html(
+            "{} linked ({} confirmed, shown in the programme). "
+            '<a href="{}" class="text-primary-600 underline">Arrange papers</a>',
+            n,
+            confirmed,
+            reverse("admin:conferences_session_change", args=[obj.pk]),
+        )
 
 
 class PanelInline(StackedInline):
@@ -260,7 +277,8 @@ class ConferenceAdmin(ModelAdmin):
             "{{{{affiliation}}}} "
             "{{{{country}}}} {{{{paper_id}}}} {{{{paper_label}}}} {{{{paper_title}}}} "
             "{{{{code}}}} {{{{conference}}}} {{{{conference_name}}}} {{{{edition}}}} "
-            "{{{{dates}}}} {{{{venue}}}} {{{{theme}}}} {{{{website}}}}</code>. Use "
+            "{{{{dates}}}} {{{{venue}}}} {{{{theme}}}} {{{{website}}}} {{{{session}}}} "
+            "{{{{session_title}}}} {{{{session_when}}}} {{{{session_room}}}}</code>. Use "
             "<code>{{{{role_colour}}}}</code> as a fill colour; give a rectangle "
             '<code>id="qr"</code> for the QR code. Type each placeholder in one go so the '
             "editor keeps it in one piece; use common fonts (Noto Sans, DejaVu, Liberation) or "
@@ -353,10 +371,18 @@ class RegistrationAdmin(ModelAdmin):
         "participant",
         "category",
         "short_title",
+        "session_short",
         "status_badge",
         "created_at",
     ]
-    list_filter = ["conference", "status", "category", "mode"]
+    list_filter = [
+        "conference",
+        "status",
+        "category",
+        "track",
+        ("session", admin.EmptyFieldListFilter),
+        "mode",
+    ]
     search_fields = [
         "reference",
         "title",
@@ -367,8 +393,8 @@ class RegistrationAdmin(ModelAdmin):
         "user__family_name",
         "transaction_id",
     ]
-    list_select_related = ["user", "category", "conference"]
-    actions = ["accept_abstracts", "verify_payments"]
+    list_select_related = ["user", "category", "conference", "session"]
+    actions = ["accept_abstracts", "verify_payments", "put_in_session"]
     warn_unsaved_form = True
     readonly_fields = [
         "reference",
@@ -420,13 +446,13 @@ class RegistrationAdmin(ModelAdmin):
             {
                 "classes": ["tab"],
                 "fields": (
+                    ("session", "session_order"),
                     ("paper_id", "track"),
                     "title",
                     "authors_table",
                     "keywords",
                     "abstract",
                     "paper_link",
-                    "session_line",
                 ),
             },
         ),
@@ -548,13 +574,86 @@ class RegistrationAdmin(ModelAdmin):
             obj.session_line(),
         )
 
+    def get_form(self, request, obj=None, **kwargs):
+        form = super().get_form(request, obj, **kwargs)
+        field = form.base_fields.get("session")
+        if field is not None:
+            # Only this conference's sessions.
+            field.queryset = Session.objects.filter(conference=obj.conference_id if obj else None)
+        return form
+
     def save_model(self, request, obj, form, change):
+        session_changed = change and "session" in form.changed_data
+        if session_changed:
+            new_session, obj.session_id = obj.session, form.initial.get("session")
         if change and "status" in form.changed_data:
             new, obj.status = obj.status, form.initial["status"]
             obj.save()
             flow.set_status(obj, new)
         else:
             super().save_model(request, obj, form, change)
+        if session_changed:
+            if new_session is not None and obj.status not in flow.SCHEDULABLE:
+                messages.warning(
+                    request, "Only accepted papers can be placed in a session; not placed."
+                )
+                Registration.objects.filter(pk=obj.pk).update(session=None)
+            else:
+                flow.place(obj, new_session)
+
+    @display(description="Session")
+    def session_short(self, obj):
+        return obj.session.number if obj.session else "-"
+
+    @admin.action(description="Put selected papers in a session…")
+    def put_in_session(self, request, queryset):
+        from django.template.response import TemplateResponse
+
+        confs = set(queryset.values_list("conference_id", flat=True))
+        if len(confs) != 1:
+            self.message_user(
+                request, "Choose papers from one conference at a time.", messages.ERROR
+            )
+            return None
+        conf = Conference.objects.get(pk=confs.pop())
+        papers = list(
+            queryset.filter(status__in=flow.SCHEDULABLE, category__presents_paper=True)
+            .select_related("session")
+            .order_by("track", "created_at")
+        )
+        skipped = queryset.count() - len(papers)
+        if not papers:
+            self.message_user(
+                request, "None of these can be placed yet: accept the abstracts first.",
+                messages.ERROR,
+            )  # fmt: skip
+            return None
+        if request.POST.get("apply"):
+            session = conf.sessions.filter(pk=request.POST.get("session")).first()
+            if session is None:
+                self.message_user(request, "Choose a session.", messages.ERROR)
+                return None
+            for reg in papers:
+                flow.place(reg, session)
+            self.message_user(
+                request,
+                f"{len(papers)} paper(s) put in session {session.number}.",
+                messages.SUCCESS,
+            )
+            return None
+        return TemplateResponse(
+            request,
+            "admin/conferences/registration/put_in_session.html",
+            {
+                **self.admin_site.each_context(request),
+                "title": "Put papers in a session",
+                "opts": self.model._meta,
+                "conference": conf,
+                "sessions": conf.sessions.all(),
+                "papers": papers,
+                "skipped": skipped,
+            },
+        )
 
     @admin.action(description="Accept selected abstracts (asks them to pay)")
     def accept_abstracts(self, request, queryset):
@@ -779,3 +878,111 @@ class ConferencePersonAdmin(ModelAdmin):
     def clear_printed(self, request, queryset):
         n = queryset.update(badge_printed_at=None)
         self.message_user(request, f"{n} marked as not printed.", messages.SUCCESS)
+
+
+class RegisteredPaperForm(forms.ModelForm):
+    remove = forms.BooleanField(required=False, label="Take out")
+
+    class Meta:
+        model = Registration
+        fields = ["session_order", "paper_id"]
+
+
+class RegisteredPaperInline(TabularInline):
+    model = Registration
+    fk_name = "session"
+    form = RegisteredPaperForm
+    verbose_name = "registered paper"
+    verbose_name_plural = "Papers from registrations"
+    show_title = False
+    extra = 0
+    max_num = 0
+    can_delete = False
+    ordering = ["session_order", "paper_id", "pk"]
+    fields = [
+        "session_order",
+        "paper_id",
+        "reference_link",
+        "presenter",
+        "title",
+        "state",
+        "remove",
+    ]
+    readonly_fields = ["reference_link", "presenter", "title", "state"]
+
+    @display(description="Reference")
+    def reference_link(self, obj):
+        return format_html(
+            '<a href="{}" class="text-primary-600 underline">{}</a>',
+            reverse("admin:conferences_registration_change", args=[obj.pk]),
+            obj.reference,
+        )
+
+    @display(description="Status")
+    def state(self, obj):
+        if obj.status == Registration.Status.CONFIRMED:
+            return "In the programme"
+        return format_html("<span style='color:#b45309'>{}</span>", obj.get_status_display())
+
+
+class AddPapersForm(forms.ModelForm):
+    add = forms.ModelMultipleChoiceField(
+        queryset=Registration.objects.none(),
+        required=False,
+        label="Add accepted papers",
+        help_text="Accepted papers of this conference that are not in a session yet. "
+        "Tick the ones to add; they go to the end of the session.",
+        widget=UnfoldAdminCheckboxSelectMultipleWidget,
+    )
+
+    class Meta:
+        model = Session
+        fields = ["number", "title", "when", "room", "chair", "moderator", "online"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        conf = self.instance.conference_id
+        self.fields["add"].queryset = Registration.objects.filter(
+            conference_id=conf,
+            session__isnull=True,
+            status__in=flow.SCHEDULABLE,
+            category__presents_paper=True,
+        ).order_by("track", "created_at")
+        self.fields["add"].label_from_instance = lambda r: (
+            f"{r.reference} · {r.presenter} · {r.title[:80]}"
+            + (f" · {r.track}" if r.track else "")
+            + ("" if r.status == "confirmed" else " (awaiting payment)")
+        )
+
+
+@admin.register(Session)
+class SessionAdmin(ModelAdmin):
+    """A session's own page, to arrange the papers linked from registrations."""
+
+    form = AddPapersForm
+    inlines = [RegisteredPaperInline]
+    list_display = ["number", "title", "conference", "when", "room"]
+    list_filter = ["conference"]
+    search_fields = ["number", "title"]
+    fieldsets = (
+        (None, {"fields": (("number", "when", "online"), "title", ("room", "chair", "moderator"))}),
+        ("Add papers", {"fields": ("add",)}),
+    )
+
+    def has_add_permission(self, request):
+        return False  # sessions are added on the conference page
+
+    def save_formset(self, request, form, formset, change):
+        if formset.model is not Registration:
+            return super().save_formset(request, form, formset, change)
+        formset.save(commit=False)  # sets the lists the admin's change log reads
+        for f in formset.forms:
+            reg = f.instance
+            if f.cleaned_data.get("remove"):
+                flow.place(Registration.objects.get(pk=reg.pk), None)
+            elif f.has_changed():
+                reg.save(update_fields=["session_order", "paper_id"])
+                if reg.status == Registration.Status.CONFIRMED:
+                    flow.refresh_people(reg)
+        for reg in form.cleaned_data.get("add") or []:
+            flow.place(reg, form.instance)

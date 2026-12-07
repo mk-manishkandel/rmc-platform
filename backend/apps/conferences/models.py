@@ -256,8 +256,15 @@ class Session(Ordered):
     def __str__(self) -> str:
         return f"{self.number} {self.title}"
 
+    def programme_rows(self, confirmed_only: bool = True) -> list[list[str]]:
+        """Papers linked from registrations (in order), then the typed lines."""
+        regs = self.registered_papers.order_by("session_order", "paper_id", "pk")
+        if confirmed_only:
+            regs = regs.filter(status="confirmed")
+        return [r.programme_row() for r in regs] + self.paper_rows()
+
     def paper_rows(self) -> list[list[str]]:
-        """[authors, title, id, presenter, country] for each paper line.
+        """[authors, title, id, presenter, country] for each typed paper line.
 
         Lines are "ID | Presenter | Authors | Country | Title"; older lines
         without some of the columns are still read.
@@ -447,6 +454,15 @@ class Registration(TimeStampedModel):
         "Paper ID", max_length=20, blank=True, help_text="ID in the programme, e.g. IA-01"
     )
     track = models.CharField(max_length=200, blank=True)
+    session = models.ForeignKey(
+        "Session",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="registered_papers",
+        help_text="Where the paper is presented. Shown in the programme once confirmed.",
+    )
+    session_order = models.PositiveSmallIntegerField("Order in session", default=0)
     title = models.CharField(max_length=500, blank=True)
     presenter = models.CharField(max_length=200, blank=True)
     authors = models.CharField(max_length=500, blank=True, help_text="All authors, e.g. A, B and C")
@@ -550,6 +566,26 @@ class Registration(TimeStampedModel):
         )
         if self.category_id:
             self.recalculate()
+
+    def session_text(self) -> str:
+        """e.g. "Session I-A: Finance · Day 1 · 14:30–17:00 · Hall 2"."""
+        s = self.session
+        if not s:
+            return ""
+        bits = [f"Session {s.number}: {s.title}", s.when, s.room, "Online" if s.online else ""]
+        return " · ".join(b for b in bits if b)
+
+    def programme_row(self) -> list[str]:
+        """The paper as a programme row: [authors, title, id, presenter, country]."""
+        from apps.core.countries import COUNTRIES
+
+        return [
+            self.authors,
+            self.title,
+            self.paper_id,
+            self.presenter,
+            COUNTRIES.get(self.country, ""),
+        ]
 
     def session_line(self) -> str:
         """The line to paste into a session's papers: ID | Presenter | Authors | Country | Title."""

@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from apps.submissions.tasks import send_email
 
-from .models import Registration
+from .models import Registration, Session, split_row
 
 S = Registration.Status
 
@@ -62,6 +62,8 @@ def set_status(reg: Registration, new: str, *, email: bool = True) -> None:
     if new == S.PAYMENT_DUE and reg.amount <= 0:
         new = S.CONFIRMED
     reg.status = new
+    if new in (S.WITHDRAWN, S.REJECTED):
+        reg.session = None  # no longer in the programme
     if new == S.CONFIRMED and not reg.confirmed_at:
         reg.confirmed_at = timezone.now()
     if new != S.CONFIRMED:
@@ -72,6 +74,55 @@ def set_status(reg: Registration, new: str, *, email: bool = True) -> None:
     if email:
         event = "payment_failed" if (old, new) == (S.PAYMENT_REVIEW, S.PAYMENT_DUE) else new
         notify_participant(reg, event)
+
+
+# --- Sessions ----------------------------------------------------------------
+
+# Papers can be placed in a session once accepted; the public programme shows them once
+# confirmed.
+SCHEDULABLE = (S.PAYMENT_DUE, S.PAYMENT_REVIEW, S.CONFIRMED)
+
+
+def id_prefix(session: Session) -> str:
+    return re.sub(r"[^A-Za-z0-9]", "", session.number).upper() or "P"
+
+
+def next_paper_id(session: Session, exclude: int | None = None) -> str:
+    """The next free ID in the session's style: IA-01, IA-02, ..."""
+    prefix = id_prefix(session)
+    conf = session.conference
+    taken = set(
+        Registration.objects.filter(conference=conf).exclude(paper_id="").exclude(pk=exclude)
+        .values_list("paper_id", flat=True)
+    )  # fmt: skip
+    for s in conf.sessions.all():  # typed rows use IDs too
+        taken |= {split_row(line)[0] for line in s.papers.splitlines() if line.strip()}
+    n = 1
+    while f"{prefix}-{n:02d}" in taken:
+        n += 1
+    return f"{prefix}-{n:02d}"
+
+
+def place(reg: Registration, session: Session | None, *, email: bool = True) -> None:
+    """Put the paper in a session (or take it out), giving it an ID if it has none."""
+    if session is not None and session.conference_id != reg.conference_id:
+        raise ValueError("That session belongs to another conference.")
+    moved = session is not None and reg.session_id != session.pk
+    before = reg.session
+    reg.session = session
+    if session is not None and moved:
+        last = session.registered_papers.exclude(pk=reg.pk).order_by("-session_order").first()
+        reg.session_order = (last.session_order + 1) if last else 1
+        # A missing ID, or one made for the old session, becomes the next ID here;
+        # an ID typed in another style is kept.
+        made_for_old = before is not None and reg.paper_id.startswith(id_prefix(before) + "-")
+        if not reg.paper_id or made_for_old:
+            reg.paper_id = next_paper_id(session, exclude=reg.pk)
+    reg.save()
+    if reg.status == S.CONFIRMED:
+        refresh_people(reg)  # badges carry the paper ID
+        if moved and email:
+            transaction.on_commit(lambda: notify_participant(reg, "scheduled"))
 
 
 def refresh_people(reg: Registration) -> None:
@@ -118,6 +169,10 @@ MESSAGES = {
         "Registration withdrawn",
         "Your registration for {conf} has been withdrawn.",
     ),
+    "scheduled": (
+        "Your session",
+        "Your paper for {conf} has been placed in the programme.",
+    ),
     S.REVIEW: (
         "Your abstract is under review",
         "Your abstract for {conf} is under review. We will email you when there is a decision.",
@@ -154,6 +209,8 @@ def notify_participant(reg: Registration, event: str) -> None:
     lines = [f"Dear {name},", "", body]
     if reg.note.strip() and event != "received":
         lines += ["", "Message from the committee:", reg.note.strip()]
+    if reg.session and reg.status == S.CONFIRMED:
+        lines += ["", f"Paper {reg.paper_id}: {reg.session_text()}"]
     if reg.status == S.CONFIRMED:
         from .calendar import links
 

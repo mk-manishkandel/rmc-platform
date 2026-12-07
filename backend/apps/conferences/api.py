@@ -67,7 +67,7 @@ def detail(c: Conference) -> dict:
                 "chair": s.chair,
                 "moderator": s.moderator,
                 "online": s.online,
-                "papers": s.paper_rows(),
+                "papers": s.programme_rows(),
             }
             for s in c.sessions.all()
         ],

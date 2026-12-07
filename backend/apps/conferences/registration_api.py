@@ -242,6 +242,17 @@ def registration_data(reg: Registration) -> dict:
         "authors": reg.authors,
         "authorList": reg.author_list,
         "paperId": reg.paper_id,
+        "session": (
+            {
+                "number": reg.session.number,
+                "title": reg.session.title,
+                "when": reg.session.when,
+                "room": reg.session.room,
+                "online": reg.session.online,
+            }
+            if reg.session
+            else None
+        ),
         "note": reg.note,
         "methods": methods,
         "payment": {
@@ -320,7 +331,9 @@ class MyRegistrationMixin:
 
     def get_reg(self, request, pk) -> Registration:
         return get_object_or_404(
-            Registration.objects.select_related("conference", "category", "payment_method"),
+            Registration.objects.select_related(
+                "conference", "category", "payment_method", "session"
+            ),
             pk=pk,
             user=request.user,
         )

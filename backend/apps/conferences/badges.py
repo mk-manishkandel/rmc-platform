@@ -58,6 +58,8 @@ def context(person: ConferencePerson) -> dict[str, str]:
     designation = "" if person.designation == person.affiliation else person.designation
     host = settings.SITE_URL.split("//")[-1].rstrip("/")
     title, plain = split_title(person.name)
+    reg = person.registration
+    session = reg.session if reg and reg.status == "confirmed" else None
     return {
         "name": plain,
         "title": title,
@@ -80,6 +82,11 @@ def context(person: ConferencePerson) -> dict[str, str]:
         "venue": c.venue,
         "theme": c.theme,
         "website": f"{host}/conferences/{c.slug}",
+        # From the registration's session, when the person presents a scheduled paper.
+        "session": f"Session {session.number}" if session else "",
+        "session_title": session.title if session else "",
+        "session_when": session.when if session else "",
+        "session_room": session.room if session else "",
     }
 
 

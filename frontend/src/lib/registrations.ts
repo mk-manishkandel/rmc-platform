@@ -94,6 +94,14 @@ export type Registration = {
   keywords: string;
   abstract: string;
   paperId: string;
+  /** Where the paper is presented, once the committee has placed it. */
+  session: {
+    number: string;
+    title: string;
+    when: string;
+    room: string;
+    online: boolean;
+  } | null;
   note: string;
   methods: PaymentMethod[];
   payment: {
@@ -153,4 +161,16 @@ export const isAttending = (a: Author) => a.presenter || !!a.attending;
 export function money(amount: number, currency: string) {
   if (!amount) return "Free";
   return `${currency} ${amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
+}
+
+/** "Session I-A: Finance · Day 1 · 14:30–17:00 · Hall 2". */
+export function sessionText(s: NonNullable<Registration["session"]>) {
+  return [
+    `Session ${s.number}: ${s.title}`,
+    s.when,
+    s.room,
+    s.online ? "Online" : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
 }
