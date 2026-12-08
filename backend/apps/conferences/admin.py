@@ -97,6 +97,11 @@ class SessionInline(StackedInline):
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "papers":
             kwargs["widget"] = PAPERS
+            kwargs["label"] = "Other papers (typed)"
+            kwargs["help_text"] = (
+                "Papers not registered on the website, e.g. invited papers. "
+                "Registered papers are linked above instead."
+            )
         return super().formfield_for_dbfield(db_field, request, **kwargs)
 
     extra = 0
@@ -117,14 +122,41 @@ class SessionInline(StackedInline):
     def registered(self, obj):
         if not obj or not obj.pk:
             return "Save the session first; then put registered papers in it."
-        n = obj.registered_papers.count()
-        confirmed = obj.registered_papers.filter(status="confirmed").count()
-        return format_html(
-            "{} linked ({} confirmed, shown in the programme). "
+        regs = list(obj.registered_papers.order_by("session_order", "paper_id", "pk"))
+        link = format_html(
             '<a href="{}" class="text-primary-600 underline">Arrange papers</a>',
-            n,
-            confirmed,
             reverse("admin:conferences_session_change", args=[obj.pk]),
+        )
+        if not regs:
+            return format_html(
+                "None yet. Use <i>Put selected papers in a session</i> on Registrations, or {}.",
+                link,
+            )
+        rows = format_html_join(
+            "",
+            "<tr><td style='padding:3px 12px 3px 0;white-space:nowrap'>{}</td>"
+            "<td style='padding:3px 12px 3px 0'>{}</td>"
+            "<td style='padding:3px 12px 3px 0'>{}</td>"
+            "<td style='padding:3px 0;white-space:nowrap;color:{}'>{}</td></tr>",
+            (
+                (
+                    r.paper_id or "-",
+                    r.presenter,
+                    r.title,
+                    "#15803d" if r.status == "confirmed" else "#b45309",
+                    "In the programme"
+                    if r.status == "confirmed"
+                    else f"{r.get_status_display()} (shown once confirmed)",
+                )
+                for r in regs
+            ),
+        )
+        return format_html(
+            "<table style='font-size:13px;margin-bottom:6px'>{}</table>{}"
+            "<div style='font-size:12px;color:#64748b'>The website lists these first, "
+            "then the rows typed below.</div>",
+            rows,
+            link,
         )
 
 
