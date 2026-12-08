@@ -173,6 +173,23 @@ def test_people_list_shows_the_latest_conference_by_default(listed, admin_client
     assert b"Old Guest" in r.content and b"Asha Rai" in r.content
 
 
+def test_registration_and_session_lists_show_the_latest_conference_by_default(listed, admin_client):
+    from datetime import date
+
+    old = Conference.objects.create(
+        slug="old-2001", edition="1st", name="Old", short="OLD 2001",
+        start_date=date(2001, 1, 1), dates="2001", venue="BIC",
+    )  # fmt: skip
+    Session.objects.create(conference=listed, number="NEW-1", title="Newest session")
+    Session.objects.create(conference=old, number="OLD-1", title="Oldest session")
+    url = "/admin/conferences/session/"
+    r = admin_client.get(url)
+    assert b"Newest session" in r.content and b"Oldest session" not in r.content
+    r = admin_client.get(url + "?conference=all")
+    assert b"Newest session" in r.content and b"Oldest session" in r.content
+    assert admin_client.get("/admin/conferences/registration/").status_code == 200
+
+
 def test_presenters_and_co_authors_from_registrations_and_programme(listed):
     Session.objects.create(
         conference=listed, number="I-B", title="IT", when="Day 1",
