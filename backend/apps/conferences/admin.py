@@ -322,9 +322,17 @@ class ConferenceAdmin(ModelAdmin):
 
 @admin.register(PaymentMethod)
 class PaymentMethodAdmin(ModelAdmin):
-    list_display = ["name", "qr_preview", "is_active"]
+    list_display = ["name", "qr_preview", "is_active", "staff_only"]
     search_fields = ["name"]
-    fields = ["name", "qr", "qr_preview", "account_details", "instructions", "is_active"]
+    fields = [
+        "name",
+        "qr",
+        "qr_preview",
+        "account_details",
+        "instructions",
+        "is_active",
+        "staff_only",
+    ]
     readonly_fields = ["qr_preview"]
 
     @display(description="QR")
@@ -394,7 +402,8 @@ class RegistrationAdmin(ModelAdmin):
         "transaction_id",
     ]
     list_select_related = ["user", "category", "conference", "session"]
-    actions = ["accept_abstracts", "verify_payments", "put_in_session"]
+    actions = ["accept_abstracts", "verify_payments", "mark_paid_at_desk", "put_in_session"]
+    actions_detail = ["record_desk_payment"]
     warn_unsaved_form = True
     readonly_fields = [
         "reference",
@@ -403,7 +412,6 @@ class RegistrationAdmin(ModelAdmin):
         "category",
         "price",
         "payment_method",
-        "transaction_id",
         "receipt_link",
         "paid_at",
         "confirmed_at",
@@ -662,6 +670,33 @@ class RegistrationAdmin(ModelAdmin):
             flow.set_status(reg, flow.after_acceptance(reg))
             n += 1
         self.message_user(request, f"{n} abstract(s) accepted and emailed.", messages.SUCCESS)
+
+    @admin.action(description="Paid at the desk (records payment, confirms)")
+    def mark_paid_at_desk(self, request, queryset):
+        n = sum(
+            flow.paid_at_desk(reg, request.user)
+            for reg in queryset.select_related("user", "conference", "category")
+        )
+        skipped = queryset.count() - n
+        self.message_user(
+            request,
+            f"{n} registration(s) recorded as paid at the desk and confirmed."
+            + (f" {skipped} skipped (only those awaiting payment can be)." if skipped else ""),
+            messages.SUCCESS if n else messages.WARNING,
+        )
+
+    @action(description="Paid at desk", url_path="paid-at-desk", icon="point_of_sale")
+    def record_desk_payment(self, request, object_id):
+        reg = get_object_or_404(Registration, pk=object_id)
+        if flow.paid_at_desk(reg, request.user):
+            messages.success(
+                request, f"{reg.reference}: paid at the desk ({reg.price_detail}); confirmed."
+            )
+        else:
+            messages.warning(
+                request, "Only a registration awaiting payment can be recorded as paid at desk."
+            )
+        return redirect(reverse("admin:conferences_registration_change", args=[reg.pk]))
 
     @admin.action(description="Verify selected payments (confirms registration)")
     def verify_payments(self, request, queryset):

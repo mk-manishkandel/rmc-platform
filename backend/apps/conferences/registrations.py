@@ -14,7 +14,7 @@ from django.utils import timezone
 
 from apps.submissions.tasks import send_email
 
-from .models import Registration, Session, split_row
+from .models import PaymentMethod, Registration, Session, split_row
 
 S = Registration.Status
 
@@ -74,6 +74,30 @@ def set_status(reg: Registration, new: str, *, email: bool = True) -> None:
     if email:
         event = "payment_failed" if (old, new) == (S.PAYMENT_REVIEW, S.PAYMENT_DUE) else new
         notify_participant(reg, event)
+
+
+# --- Paying at the desk ----------------------------------------------------
+
+
+def desk_method() -> PaymentMethod:
+    method = PaymentMethod.objects.filter(staff_only=True, is_active=True).first()
+    return method or PaymentMethod.objects.create(name="Pay on desk", staff_only=True)
+
+
+def paid_at_desk(reg: Registration, by, receipt: str = "") -> bool:
+    """The committee took the fee in person: record it and confirm. False if not due."""
+    if reg.status != S.PAYMENT_DUE:
+        return False
+    when = timezone.now()
+    reg.payment_method = desk_method()
+    reg.transaction_id = receipt or reg.transaction_id or "Paid at desk"
+    reg.paid_at = when
+    who = getattr(by, "full_name", "") or getattr(by, "email", "") or "the committee"
+    note = f"Paid at the desk ({reg.price_detail}), recorded by {who} on {when:%Y-%m-%d %H:%M}."
+    reg.internal_notes = f"{reg.internal_notes.strip()}\n{note}".strip()
+    reg.save()
+    set_status(reg, S.CONFIRMED)
+    return True
 
 
 # --- Sessions ----------------------------------------------------------------

@@ -375,12 +375,18 @@ class PaymentMethod(TimeStampedModel):
         blank=True, help_text="Shown with the QR, e.g. write your reference in the remarks."
     )
     is_active = models.BooleanField("Active", default=True)
+    staff_only = models.BooleanField(
+        "Admin only",
+        default=False,
+        help_text="Only the committee can record this in the admin (e.g. Pay on desk). "
+        "Participants never see it.",
+    )
 
     class Meta:
         ordering = ["name"]
 
     def __str__(self) -> str:
-        return self.name
+        return self.name + (" (admin only)" if self.staff_only else "")
 
 
 class FeeCategory(Ordered):

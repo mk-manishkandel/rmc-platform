@@ -212,7 +212,7 @@ def file_url(reg: Registration, kind: str) -> str:
 
 def registration_data(reg: Registration) -> dict:
     c, cat = reg.conference, reg.category
-    methods = [method_data(m) for m in cat.payment_methods.filter(is_active=True)]
+    methods = [method_data(m) for m in cat.payment_methods.filter(is_active=True, staff_only=False)]
     return {
         "id": reg.pk,
         "reference": reg.reference,
@@ -423,7 +423,7 @@ class PaymentView(MyRegistrationMixin, APIView):
         if reg.status != S.PAYMENT_DUE:
             raise PermissionDenied("Payment is not due for this registration.")
         method = reg.category.payment_methods.filter(
-            is_active=True, pk=request.data.get("method") or 0
+            is_active=True, staff_only=False, pk=request.data.get("method") or 0
         ).first()
         if not method:
             raise ValidationError({"method": ["Choose how you paid."]})

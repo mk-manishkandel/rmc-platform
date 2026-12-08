@@ -204,7 +204,7 @@ def test_attendee_pays_straight_away_and_free_is_confirmed(api, conf, client, dj
 
 def test_bad_receipt_and_others_files(api, conf, client, django_user_model):
     reg_id = register(api, conf, name="Attendee").json()["id"]
-    method = PaymentMethod.objects.get().pk
+    method = PaymentMethod.objects.get(staff_only=False).pk
     fake = SimpleUploadedFile("receipt.png", b"not an image")
     r = api.post(
         f"/api/v1/registrations/{reg_id}/payment/",
@@ -555,3 +555,36 @@ def test_session_page_adds_orders_and_takes_out(api, conf, admin_client, django_
     assert admin_client.post(url, data).status_code == 302
     a.refresh_from_db(), b.refresh_from_db()
     assert a.session_order == 5 and b.session is None
+
+
+def test_pay_on_desk_is_for_the_committee_only(
+    api, conf, admin_client, django_capture_on_commit_callbacks
+):
+    from apps.conferences import registrations as flow
+
+    desk = flow.desk_method()
+    assert desk.staff_only
+    conf.fees.get(name="Nepali presenter").payment_methods.add(desk)
+    register(api, conf)
+    reg = Registration.objects.get()
+    flow.set_status(reg, S.PAYMENT_DUE, email=False)
+
+    # Participants never see it, and cannot use it.
+    data = api.get(f"/api/v1/registrations/{reg.pk}/").json()
+    assert [m["name"] for m in data["methods"]] == ["Fonepay QR"]
+    r = api.post(
+        f"/api/v1/registrations/{reg.pk}/payment/",
+        {"method": desk.pk, "transactionId": "X", "file": SimpleUploadedFile("r.png", PNG)},
+    )
+    assert r.status_code == 400
+
+    # The committee records it from the registration page.
+    with django_capture_on_commit_callbacks(execute=True):
+        r = admin_client.get(f"/admin/conferences/registration/{reg.pk}/paid-at-desk/")
+    assert r.status_code == 302
+    reg.refresh_from_db()
+    assert reg.status == S.CONFIRMED and reg.payment_method == desk and reg.paid_at
+    assert "Paid at the desk (NPR 2,000)" in reg.internal_notes
+    assert "Registration confirmed" in mail.outbox[-1].subject
+    # Already confirmed: nothing more happens.
+    assert not flow.paid_at_desk(reg, None)
