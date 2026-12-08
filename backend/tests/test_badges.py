@@ -218,3 +218,21 @@ def test_institution_breaks_after_each_comma():
     out = fill(svg, {"affiliation": "Dean, Faculty of Management, Pokhara University, Nepal"})
     lines = [t.text for t in ET.fromstring(out).iter("{http://www.w3.org/2000/svg}tspan")]
     assert lines == ["Dean", "Faculty of Management", "Pokhara University, Nepal"]
+
+
+def test_deleting_a_registration_takes_its_people_off_the_list(
+    conf, api, admin_client, django_capture_on_commit_callbacks
+):
+    from apps.conferences import registrations as flow
+
+    register(api, conf)
+    reg = Registration.objects.get()
+    with django_capture_on_commit_callbacks(execute=True):
+        flow.set_status(reg, S.CONFIRMED, email=False)
+    person = conf.people.get()
+    person.affiliation, person.keep_edits = "Edited by hand", True
+    person.save()
+    with django_capture_on_commit_callbacks(execute=True):
+        r = admin_client.post(f"/admin/conferences/registration/{reg.pk}/delete/", {"post": "yes"})
+    assert r.status_code == 302 and not Registration.objects.exists()
+    assert not conf.people.exists()

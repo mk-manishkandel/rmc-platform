@@ -202,6 +202,10 @@ def merge(cands: list[Candidate], by_key: dict[str, BadgeRole]) -> dict[str, Can
     return people
 
 
+def only_from_registrations(person: ConferencePerson) -> bool:
+    return bool(person.sources) and all("registration" in x.lower() for x in person.sources)
+
+
 @transaction.atomic
 def sync(c: Conference) -> dict[str, int]:
     """Bring the conference's people list up to date. Returns counts for a message."""
@@ -235,9 +239,11 @@ def sync(c: Conference) -> dict[str, int]:
                 setattr(person, f, fields[f])
             person.save(update_fields=[*changed, "updated_at"])
             updated += 1
-    # Gone from every source (e.g. a withdrawn registration): drop, unless kept by hand.
+    # Gone from every source (e.g. a withdrawn or deleted registration): drop. Hand-edited
+    # people stay, unless they were only ever on the list through a registration: only
+    # confirmed registrations belong here.
     for person in existing.values():
-        if not (person.is_manual or person.keep_edits):
+        if not person.is_manual and (not person.keep_edits or only_from_registrations(person)):
             person.delete()
             removed += 1
     return {"added": added, "updated": updated, "removed": removed, "total": c.people.count()}
