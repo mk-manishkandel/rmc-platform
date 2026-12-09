@@ -84,8 +84,8 @@ export default async function HomePage() {
               ) : (
                 "BIC Journal of Management"
               )}
-              , organise national and international research conferences, and
-              support researchers from first draft to published article.
+              , organise national and international conferences, and support
+              researchers from first draft to published article.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/submit">
