@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowRight, CalendarClock } from "lucide-react";
+import { ArrowRight, CalendarClock, Mail } from "lucide-react";
 import { CallCard, CallStatus, daysUntil } from "@/components/call-for-papers";
 import {
   ArticleList,
@@ -10,7 +10,7 @@ import { ConferenceCard } from "@/components/conference-bits";
 import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import { RMC_WORK } from "@/lib/rmc";
+import { RMC, RMC_WORK } from "@/lib/rmc";
 import type { EditionSummary, JournalDetail } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -447,50 +447,95 @@ function CallBand({
 
 /** Who the cell is and what it does, linking to the full About page. */
 function AboutBand() {
+  const [headName, headRole, headPosition] = RMC[0];
   return (
     <section
       aria-labelledby="about-heading"
-      className="border-b border-slate-200"
+      className="border-b border-slate-200 bg-slate-50"
     >
-      <Container className="grid gap-10 py-16 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16">
-        <div>
+      <Container className="grid gap-10 py-20 lg:grid-cols-[22rem_minmax(0,1fr)] lg:gap-16">
+        <div className="flex flex-col">
+          <p className="text-sm font-semibold tracking-wide text-brand-700 uppercase">
+            Who we are
+          </p>
           <h2
             id="about-heading"
-            className="font-serif text-2xl font-semibold text-slate-900"
+            className="mt-3 font-serif text-3xl leading-tight font-semibold text-slate-900"
           >
-            About the cell
+            A research culture for the whole college
           </h2>
-          <p className="mt-3 leading-relaxed text-slate-600">
-            Boston International College set up the Research Management Cell to
-            bring research into teaching and raise the college to global
-            standards of scholarship. The cell follows the guidelines of the
-            University Grants Commission and Pokhara University.
+          <p className="mt-4 leading-relaxed text-slate-600">
+            Boston International College set up the Research Management Cell
+            (BIC-RMC) to bring research into teaching and raise the college to
+            global standards of scholarship. The cell follows the guidelines of
+            the University Grants Commission and Pokhara University.
           </p>
+
+          <div className="mt-8 rounded-xl border border-slate-200 bg-white p-5">
+            <p className="text-xs font-semibold tracking-wide text-slate-500 uppercase">
+              {headRole} of the cell
+            </p>
+            <p className="mt-1 font-semibold text-slate-900">{headName}</p>
+            <p className="text-sm text-slate-600">
+              {headPosition}, Boston International College
+            </p>
+            <a
+              href="mailto:research@bostoncollege.edu.np"
+              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-brand-700 hover:underline"
+            >
+              <Mail className="size-4" aria-hidden />
+              research@bostoncollege.edu.np
+            </a>
+          </div>
+
           <Link
             href="/about"
-            className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+            className="mt-6 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
           >
-            Our team and committee <ArrowRight className="size-4" aria-hidden />
+            Meet the team and research committee{" "}
+            <ArrowRight className="size-4" aria-hidden />
           </Link>
         </div>
-        <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
-          {RMC_WORK.map(({ icon: Icon, title, text, href }) => (
-            <li key={title}>
-              <Icon className="size-5 text-brand-600" aria-hidden />
-              <h3 className="mt-2 font-semibold text-slate-900">
+
+        <ul className="grid content-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+          {RMC_WORK.map(({ icon: Icon, title, text, href }) => {
+            const body = (
+              <>
+                <span className="grid size-10 place-items-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+                  <Icon className="size-5" aria-hidden />
+                </span>
+                <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
+                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                  {text}
+                </p>
+                {href && (
+                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-brand-700">
+                    Explore{" "}
+                    <ArrowRight
+                      className="size-4 transition-transform group-hover:translate-x-0.5"
+                      aria-hidden
+                    />
+                  </span>
+                )}
+              </>
+            );
+            const card =
+              "flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6";
+            return (
+              <li key={title}>
                 {href ? (
-                  <Link href={href} className="hover:text-brand-700">
-                    {title}
+                  <Link
+                    href={href}
+                    className={`group ${card} transition hover:-translate-y-0.5 hover:border-brand-300 hover:shadow-md`}
+                  >
+                    {body}
                   </Link>
                 ) : (
-                  title
+                  <div className={card}>{body}</div>
                 )}
-              </h3>
-              <p className="mt-1 text-sm leading-relaxed text-slate-600">
-                {text}
-              </p>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       </Container>
     </section>

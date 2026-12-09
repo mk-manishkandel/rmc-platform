@@ -49,3 +49,27 @@ export const RMC_WORK: {
     text: "Internships, project work, GRP and summer projects organised so that they connect with academic research.",
   },
 ];
+
+export type Member = [
+  name: string,
+  role: string,
+  position: string,
+  degree: string,
+];
+
+/** The cell's members; the first is its head. */
+export const RMC: Member[] = [
+  ["Sunil Pokharel, PhD", "Head", "Associate Professor", "PhD"],
+  ["Puspa Raj Adhikari", "Member", "Associate Professor", "MSBA"],
+  ["Min Pd. Dawadi", "Member", "Associate Professor", "PhD Scholar"],
+  ["Arun Timilsina", "Member", "Lecturer", "M.Phil"],
+  ["Shradhda Bista", "Member Secretary", "Assistant Lecturer", "MBA"],
+];
+
+export const COMMITTEE: Member[] = [
+  ["Kapil Deb Subedi, PhD", "Chairperson", "Associate Professor", "PhD"],
+  ["Ananda Bahadur Chand, PhD", "Member", "Assistant Professor", "PhD"],
+  ["Yamuna Kandel, PhD", "Member", "Assistant Professor", "PhD"],
+  ["Karna Bir Poudel, PhD", "Member", "Associate Professor", "PhD"],
+  ["Sunil Pokharel, PhD", "Member Secretary", "Associate Professor", "PhD"],
+];

@@ -1,31 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { StaticPage } from "@/components/static-page";
-import { RMC_WORK as WORK } from "@/lib/rmc";
+import { COMMITTEE, RMC, RMC_WORK as WORK, type Member } from "@/lib/rmc";
 
 export const metadata: Metadata = {
   title: "About RMC",
   description:
     "The Research Management Cell (BIC-RMC) of Boston International College builds a research culture among faculty and students, publishes the BIC Journal of Management and organises research conferences.",
 };
-
-type Member = [name: string, role: string, position: string, degree: string];
-
-const RMC: Member[] = [
-  ["Sunil Pokharel, PhD", "Head", "Associate Professor", "PhD"],
-  ["Puspa Raj Adhikari", "Member", "Associate Professor", "MSBA"],
-  ["Min Pd. Dawadi", "Member", "Associate Professor", "PhD Scholar"],
-  ["Arun Timilsina", "Member", "Lecturer", "M.Phil"],
-  ["Shradhda Bista", "Member Secretary", "Assistant Lecturer", "MBA"],
-];
-
-const COMMITTEE: Member[] = [
-  ["Kapil Deb Subedi, PhD", "Chairperson", "Associate Professor", "PhD"],
-  ["Ananda Bahadur Chand, PhD", "Member", "Assistant Professor", "PhD"],
-  ["Yamuna Kandel, PhD", "Member", "Assistant Professor", "PhD"],
-  ["Karna Bir Poudel, PhD", "Member", "Associate Professor", "PhD"],
-  ["Sunil Pokharel, PhD", "Member Secretary", "Associate Professor", "PhD"],
-];
 
 function People({ title, people }: { title: string; people: Member[] }) {
   return (
