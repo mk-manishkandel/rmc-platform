@@ -109,7 +109,7 @@ class Publication(TimeStampedModel):
 
     STUDENT_FIELDS = ("student_id", "student_email", "programme", "semester")
     # BIC programmes and how many terms each has: MBA runs in trimesters, the rest in semesters.
-    PROGRAMMES = {"BBA": 8, "BBA-Finance": 8, "BCSIT": 8, "BHM": 8, "BCIS": 8, "MBA": 6}
+    PROGRAMMES = {"BBA": 8, "BBA-Finance": 8, "BBA-BI": 8, "BCSIT": 8, "BHM": 8, "BCIS": 8, "MBA": 6}
 
     @property
     def term_label(self) -> str:

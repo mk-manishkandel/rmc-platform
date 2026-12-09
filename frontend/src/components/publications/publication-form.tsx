@@ -35,6 +35,7 @@ type Values = Record<Key, string>;
 const PROGRAMMES: Record<string, number> = {
   BBA: 8,
   "BBA-Finance": 8,
+  "BBA-BI": 8,
   BCSIT: 8,
   BHM: 8,
   BCIS: 8,
