@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { NEXT_STEP, StatusBadge } from "@/components/submissions/status";
 import { Alert, ButtonLink, Container } from "@/components/ui";
+import { DashboardSkeleton } from "@/components/skeleton";
 import { api, goToLogin } from "@/lib/client";
 import { cn, formatDate } from "@/lib/format";
 import {
@@ -110,7 +111,7 @@ export default function DashboardPage() {
   }, []);
 
   if (!me || (!subs && !error)) {
-    return <Container className="py-16 text-slate-500">Loading…</Container>;
+    return <DashboardSkeleton />;
   }
 
   // Drafts are listed in the table; only the latest one gets a reminder here.

@@ -16,9 +16,12 @@ type State = "checking" | "ok" | "failed";
 export function ProfileGate({
   children,
   requireLogin = false,
+  fallback = null,
 }: {
   children: ReactNode;
   requireLogin?: boolean;
+  /** Shown while the check runs, e.g. a skeleton of the page. */
+  fallback?: ReactNode;
 }) {
   const router = useRouter();
   const path = usePathname();
@@ -79,5 +82,5 @@ export function ProfileGate({
         </button>
       </div>
     );
-  return state === "ok" ? children : null;
+  return state === "ok" ? children : fallback;
 }

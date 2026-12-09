@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Alert, Button, Container, Field, PageHeader } from "@/components/ui";
+import { FormPageSkeleton } from "@/components/skeleton";
 import { CountrySelect } from "@/components/country-select";
 import { PhoneInput } from "@/components/phone-input";
 import { api, goToLogin } from "@/lib/client";
@@ -105,10 +106,10 @@ export function ProfileForm() {
   }
 
   if (!me) {
-    return (
-      <Container className="py-16 text-slate-500">
-        {error || "Loading…"}
-      </Container>
+    return error ? (
+      <Container className="py-16 text-slate-500">{error}</Container>
+    ) : (
+      <FormPageSkeleton />
     );
   }
 

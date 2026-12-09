@@ -10,6 +10,7 @@ import {
   type AboutValues,
 } from "@/components/publications/publication-form";
 import { Alert, Button, ButtonLink } from "@/components/ui";
+import { ListSkeleton, Loading, Skeleton } from "@/components/skeleton";
 import { api, goToLogin } from "@/lib/client";
 import { cn } from "@/lib/format";
 import { KINDS } from "@/lib/publications";
@@ -216,7 +217,14 @@ export function OrcidImport() {
         )}
       </form>
 
-      {record && (
+      {loading && (
+        <Loading label="Loading your ORCID works">
+          <Skeleton className="mb-3 h-5 w-64" />
+          <ListSkeleton rows={4} />
+        </Loading>
+      )}
+
+      {record && !loading && (
         <form onSubmit={submit} className="space-y-8" noValidate>
           {error && <Alert tone="error">{error}</Alert>}
           <section className="space-y-3">

@@ -32,6 +32,7 @@ import {
   type RegForm,
 } from "@/components/registration/fields";
 import { Alert, Button, ButtonLink, Container, Field } from "@/components/ui";
+import { ArticlePageSkeleton } from "@/components/skeleton";
 import { api, goToLogin } from "@/lib/client";
 import { photoUrl } from "@/lib/conferences";
 import { countryName } from "@/lib/countries";
@@ -615,8 +616,7 @@ export function RegistrationView({ id }: { id: string }) {
       </Container>
     );
   }
-  if (!reg)
-    return <Container className="py-16 text-slate-500">Loading…</Container>;
+  if (!reg) return <ArticlePageSkeleton />;
 
   const update = (r: Registration, msg: string) => {
     setReg(r);

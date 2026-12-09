@@ -16,6 +16,7 @@ import {
   Upload,
 } from "lucide-react";
 import { Alert, Button, Container, Field } from "@/components/ui";
+import { ArticlePageSkeleton } from "@/components/skeleton";
 import { CountrySelect } from "@/components/country-select";
 import { StatusBadge, NEXT_STEP } from "@/components/submissions/status";
 import { api, formatBytes, goToLogin } from "@/lib/client";
@@ -123,10 +124,7 @@ export function SubmissionWorkspace({ id }: { id: number }) {
         <Alert tone="error">{error}</Alert>
       </Container>
     );
-  if (!sub)
-    return (
-      <Container className="py-10 text-sm text-slate-500">Loading…</Container>
-    );
+  if (!sub) return <ArticlePageSkeleton />;
 
   const mode = sub.is_author_editable
     ? sub.status === "revision_requested"

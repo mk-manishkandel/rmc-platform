@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { PublicationForm } from "@/components/publications/publication-form";
 import { Alert, Container } from "@/components/ui";
+import { FormSkeleton, Loading, Skeleton } from "@/components/skeleton";
 import { api, goToLogin } from "@/lib/client";
 import { cn } from "@/lib/format";
 import { PUB_TONE, type MyPublication } from "@/lib/publications";
@@ -40,7 +41,14 @@ export function EditPublication({ id }: { id: string }) {
           <Alert tone="error">{error}</Alert>
         </div>
       )}
-      {!pub && !error && <p className="mt-8 text-slate-500">Loading…</p>}
+      {!pub && !error && (
+        <Loading>
+          <Skeleton className="mt-3 h-9 w-2/3" />
+          <div className="mt-8">
+            <FormSkeleton />
+          </div>
+        </Loading>
+      )}
       {pub && (
         <>
           <div className="mt-2 mb-8 flex flex-wrap items-start justify-between gap-3">

@@ -10,6 +10,7 @@ import {
   type RegForm,
 } from "@/components/registration/fields";
 import { Alert, Button, ButtonLink, Container } from "@/components/ui";
+import { FormPageSkeleton } from "@/components/skeleton";
 import { api } from "@/lib/client";
 import { cn, formatDate } from "@/lib/format";
 import {
@@ -81,8 +82,7 @@ export function RegisterForm({ slug }: { slug: string }) {
       </Container>
     );
   }
-  if (!info || me === undefined)
-    return <Container className="py-16 text-slate-500">Loading…</Container>;
+  if (!info || me === undefined) return <FormPageSkeleton />;
 
   const fee = info.fees.find((f) => f.id === category);
   const presents = !!fee?.presentsPaper;

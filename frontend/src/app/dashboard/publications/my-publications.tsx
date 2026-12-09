@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { BookOpenCheck, Plus } from "lucide-react";
 import { Alert, ButtonLink, Container } from "@/components/ui";
+import { ListSkeleton, Loading } from "@/components/skeleton";
 import { api, goToLogin } from "@/lib/client";
 import { cn, formatDate } from "@/lib/format";
 import { PUB_TONE, sourceLine, type MyPublication } from "@/lib/publications";
@@ -67,7 +68,11 @@ export function MyPublications() {
         {error && <Alert tone="error">{error}</Alert>}
       </div>
 
-      {!items && !error && <p className="mt-8 text-slate-500">Loading…</p>}
+      {!items && !error && (
+        <Loading label="Loading your publications">
+          <ListSkeleton rows={3} className="mt-8" />
+        </Loading>
+      )}
 
       {items && items.length === 0 && (
         <div className="mt-8 rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center">
