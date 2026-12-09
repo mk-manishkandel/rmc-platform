@@ -1,9 +1,12 @@
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
+from rest_framework.throttling import UserRateThrottle
+from rest_framework.views import APIView
 
-from . import services
+from . import lookup, services
 from .models import Publication
 
 PUBLIC_FIELDS = [
@@ -170,3 +173,140 @@ class MyPublication(generics.RetrieveUpdateDestroyAPIView):
         kwargs["partial"] = True
         super().update(request, *args, **kwargs)
         return Response(self.get_serializer(self.get_object()).data)
+
+
+# ---------------------------------------------------------------- Fill in and import
+
+
+class LookupThrottle(UserRateThrottle):
+    # Each call reaches Crossref or ORCID: keep one account from hammering them.
+    rate = "60/hour"
+
+
+ABOUT_YOU = ["role", "programme", "student_id", "student_email", "semester"]
+MAX_IMPORT = 50
+
+
+def _norm_title(t: str) -> str:
+    return "".join(ch for ch in (t or "").casefold() if ch.isalnum())
+
+
+def _already(user):
+    """DOIs and titles of what this person has already added, to spot repeats."""
+    mine = Publication.objects.filter(submitted_by=user).values_list("doi", "title")
+    return {d.lower() for d, _ in mine if d}, {_norm_title(t) for _, t in mine}
+
+
+class DoiLookup(APIView):
+    """GET ?doi=… → the publication's details from Crossref, to fill in the form."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [LookupThrottle]
+
+    def get(self, request):
+        try:
+            return Response(lookup.crossref(request.query_params.get("doi", "")))
+        except lookup.LookupFailed as e:
+            return Response({"detail": str(e)}, status=400)
+
+
+class OrcidImport(APIView):
+    """GET: the works on an ORCID record. POST: add the chosen ones, waiting for approval."""
+
+    permission_classes = [permissions.IsAuthenticated]
+    throttle_classes = [LookupThrottle]
+
+    def get(self, request):
+        given = request.query_params.get("orcid", "") or request.user.orcid_id or ""
+        if not given.strip():
+            return Response({"orcid": "", "linked": "", "name": "", "works": []})
+        try:
+            data = lookup.orcid_works(given)
+        except lookup.LookupFailed as e:
+            return Response({"detail": str(e)}, status=400)
+        dois, titles = _already(request.user)
+        for w in data["works"]:
+            w["added"] = bool(w["doi"] and w["doi"] in dois) or _norm_title(w["title"]) in titles
+        data["linked"] = request.user.orcid_id or ""
+        return Response(data)
+
+    def post(self, request):
+        body = request.data
+        try:
+            orcid = lookup.clean_orcid(str(body.get("orcid", "")))
+        except lookup.LookupFailed as e:
+            return Response({"orcid": [str(e)]}, status=400)
+        codes = [c for c in body.get("put_codes") or [] if isinstance(c, int)]
+        if not codes:
+            return Response({"detail": "Tick at least one publication to import."}, status=400)
+        if len(codes) > MAX_IMPORT:
+            return Response(
+                {"detail": f"Import at most {MAX_IMPORT} publications at a time."}, status=400
+            )
+        about = {k: body.get(k, "") for k in ABOUT_YOU}
+
+        # Check the person's details once, with a stand-in paper, before any lookups.
+        probe = MyPublicationSerializer(
+            data={
+                **about,
+                "title": "x",
+                "authors": "x",
+                "venue": "x",
+                "year": 2000,
+                "doi": "10.1/x",
+            }
+        )
+        if not probe.is_valid():
+            errors = {k: v for k, v in probe.errors.items() if k in ABOUT_YOU}
+            if errors:
+                return Response(errors, status=400)
+
+        # Fetch from ORCID again: only works really on that record can be imported.
+        try:
+            works = lookup.orcid_details(orcid, codes)
+            name = lookup.orcid_works(orcid)["name"]
+        except lookup.LookupFailed as e:
+            return Response({"detail": str(e)}, status=400)
+
+        dois, titles = _already(request.user)
+        ready, skipped = [], []
+        for code in codes:
+            w = works.get(code)
+            if not w:
+                continue
+            if w["doi"]:
+                try:
+                    found = lookup.crossref(w["doi"])
+                    # Crossref is usually the fuller, more accurate record.
+                    w = {**w, **{k: v for k, v in found.items() if v}}
+                except lookup.LookupFailed:
+                    pass
+            if not w["authors"] and name:
+                w["authors"] = name
+            title = w["title"] or "(untitled)"
+            if (w["doi"] and w["doi"] in dois) or _norm_title(title) in titles:
+                skipped.append({"title": title, "reason": "You have already added it."})
+                continue
+            fields = {k: w.get(k) or "" for k in EDITABLE if k not in ABOUT_YOU}
+            s = MyPublicationSerializer(data={**fields, **about})
+            if not s.is_valid():
+                missing = ", ".join(
+                    {
+                        "doi": "a DOI or link",
+                        "venue": "where it was published",
+                        "year": "the year",
+                    }.get(k, k)
+                    for k in s.errors
+                )
+                skipped.append({"title": title, "reason": f"ORCID does not give {missing}."})
+                continue
+            ready.append(s)
+            dois.add(w["doi"])
+            titles.add(_norm_title(title))
+
+        with transaction.atomic():
+            pubs = [
+                s.save(submitted_by=request.user, status=Publication.Status.PENDING) for s in ready
+            ]
+            services.imported(pubs, orcid)
+        return Response({"created": len(pubs), "skipped": skipped}, status=201 if pubs else 200)

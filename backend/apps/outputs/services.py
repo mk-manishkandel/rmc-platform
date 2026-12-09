@@ -42,6 +42,33 @@ def submitted(pub: Publication, changed: bool = False) -> None:
     )
 
 
+def imported(pubs: list[Publication], orcid: str) -> None:
+    """Several publications came in from ORCID at once: one email to the RMC, not one each."""
+    if not pubs:
+        return
+    who = pubs[0].submitted_by
+    first = pubs[0]
+    admin = f"{settings.SITE_URL}/admin/outputs/publication/?status__exact=pending"
+    lines = [
+        f"{len(pubs)} publication(s) imported from ORCID to approve",
+        "",
+        f"Added by: {who.full_name if who else '-'} <{who.email if who else '-'}>, "
+        f"{first.get_role_display()}" + (f", {first.programme}" if first.programme else ""),
+    ]
+    if first.student_id:
+        lines.append(
+            f"Student ID: {first.student_id} · {first.student_email}"
+            f" · {first.term_label} {first.semester}"
+        )
+    lines += [f"ORCID: https://orcid.org/{orcid}", ""]
+    for pub in pubs:
+        lines.append(f"- {pub.title} ({pub.venue}, {pub.year})\n  {pub.link}")
+    lines += ["", f"Approve or reject them in the admin: {admin}"]
+    body = "\n".join(lines) + "\n"
+    subject = f"[Publications] {len(pubs)} imported from ORCID to approve"
+    transaction.on_commit(lambda: send_email.delay(subject, body, [settings.CONTACT_EMAIL]))
+
+
 def review(pub: Publication, status: str, by, note: str | None = None) -> None:
     """Approve or reject, record who did it, and email the person who added it."""
     if note is not None:

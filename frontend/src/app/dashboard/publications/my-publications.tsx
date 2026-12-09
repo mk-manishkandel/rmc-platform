@@ -47,9 +47,14 @@ export function MyPublications() {
             page.
           </p>
         </div>
-        <ButtonLink href="/dashboard/publications/new">
-          <Plus className="size-4" aria-hidden /> Add a publication
-        </ButtonLink>
+        <div className="flex flex-wrap gap-2">
+          <ButtonLink href="/dashboard/publications/orcid" variant="secondary">
+            Import from ORCID
+          </ButtonLink>
+          <ButtonLink href="/dashboard/publications/new">
+            <Plus className="size-4" aria-hidden /> Add a publication
+          </ButtonLink>
+        </div>
       </div>
 
       <div className="mt-6 space-y-3">

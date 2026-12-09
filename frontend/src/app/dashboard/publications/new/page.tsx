@@ -26,6 +26,16 @@ export default function Page() {
         a paper, chapter or book that has already been published. The Research
         Management Cell checks it before it is listed on the website.
       </p>
+      <p className="-mt-4 mb-8 text-sm text-slate-600">
+        Have several on ORCID?{" "}
+        <Link
+          href="/dashboard/publications/orcid"
+          className="font-medium text-brand-700 hover:underline"
+        >
+          Import them from ORCID
+        </Link>{" "}
+        instead.
+      </p>
       <PublicationForm />
     </Container>
   );

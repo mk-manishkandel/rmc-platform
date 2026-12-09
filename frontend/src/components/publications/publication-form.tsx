@@ -1,12 +1,18 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import {
+  useState,
+  type Dispatch,
+  type FormEvent,
+  type SetStateAction,
+} from "react";
 import { Alert, Button, Field } from "@/components/ui";
 import { api, goToLogin } from "@/lib/client";
 import { cn } from "@/lib/format";
 import { KINDS, ROLES, type MyPublication } from "@/lib/publications";
 import { Select } from "@/components/select";
+import { Wand2 } from "lucide-react";
 
 const FIELDS = [
   "role",
@@ -50,9 +56,15 @@ const isStudent = (role: string) => role === "student" || role === "alumni";
 
 /** Checks done before sending, so the person sees every missing field at once. */
 function localErrors(v: Values): Record<string, string[]> {
-  const e: Record<string, string[]> = {};
+  const e = aboutErrors(v);
   if (!v.doi.trim() && !v.url.trim())
     e.doi = ["Give the DOI or a link to the published paper."];
+  return e;
+}
+
+/** The checks on "About you", also used by the ORCID import. */
+export function aboutErrors(v: AboutValues): Record<string, string[]> {
+  const e: Record<string, string[]> = {};
   if (isStudent(v.role)) {
     for (const k of [
       "student_id",
@@ -179,122 +191,25 @@ export function PublicationForm({ initial }: { initial?: MyPublication }) {
       )}
       {error && <Alert tone="error">{error}</Alert>}
 
-      <fieldset className="space-y-4">
-        <legend className="font-semibold text-slate-900">About you</legend>
-        <div>
-          <span className="block text-sm font-medium text-slate-700">
-            You are adding this as <span className="text-red-600">*</span>
-          </span>
-          <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
-            {ROLES.map((r) => (
-              <label
-                key={r.value}
-                className={cn(
-                  "cursor-pointer rounded-md px-4 py-2 text-sm ring-1 ring-inset",
-                  v.role === r.value
-                    ? "bg-brand-700 text-white ring-brand-700"
-                    : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50",
-                )}
-              >
-                <input
-                  type="radio"
-                  name="role"
-                  value={r.value}
-                  checked={v.role === r.value}
-                  onChange={(e) => {
-                    const role = e.target.value;
-                    setV((old) => ({
-                      ...old,
-                      role,
-                      // A department is not a programme, and vice versa.
-                      ...(isStudent(role) !== isStudent(old.role) && {
-                        programme: "",
-                        semester: "",
-                      }),
-                    }));
-                  }}
-                  className="sr-only"
-                />
-                {r.label}
-              </label>
-            ))}
-          </div>
-        </div>
-        {isStudent(v.role) ? (
-          <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
-            <p className="text-sm text-slate-600 sm:col-span-2">
-              {v.role === "alumni"
-                ? "Your details as a BIC student, so the RMC can check them."
-                : "Your BIC student details, so the RMC can check them."}{" "}
-              They are not shown on the website.
-            </p>
-            <Field label="Student ID" required {...field("student_id")} />
-            <Field
-              label="Student email"
-              type="email"
-              required
-              hint="The email the college gave you"
-              {...field("student_email")}
-            />
-            <Select
-              id="programme"
-              label="Programme"
-              required
-              value={v.programme in PROGRAMMES ? v.programme : ""}
-              onChange={(x) =>
-                setV((old) => ({
-                  ...old,
-                  programme: x,
-                  // Keep the term only if the new programme has it.
-                  semester:
-                    Number(old.semester) <= (PROGRAMMES[x] ?? 0)
-                      ? old.semester
-                      : "",
-                }))
-              }
-              options={Object.keys(PROGRAMMES).map((p) => ({
-                value: p,
-                label: p,
-              }))}
-              error={err("programme")}
-            />
-            <Select
-              id="semester"
-              label={termLabel(v.programme)}
-              required
-              value={v.semester}
-              onChange={(x) => setV((old) => ({ ...old, semester: x }))}
-              placeholder={
-                v.programme ? "Choose…" : "Choose the programme first"
-              }
-              options={Array.from(
-                { length: PROGRAMMES[v.programme] ?? 0 },
-                (_, i) => ({
-                  value: String(i + 1),
-                  label: `${ordinal(i + 1)} ${termLabel(v.programme).toLowerCase()}`,
-                }),
-              )}
-              error={err("semester")}
-              hint={
-                v.role === "alumni"
-                  ? `Your ${termLabel(v.programme).toLowerCase()} when you did this research`
-                  : undefined
-              }
-            />
-          </div>
-        ) : (
-          <Field
-            label="Department"
-            hint="e.g. Faculty of Management, Research Management Cell"
-            {...field("programme")}
-          />
-        )}
-      </fieldset>
+      <AboutYou v={v} setV={setV} err={(k) => err(k)} field={(k) => field(k)} />
 
       <fieldset className="space-y-4">
         <legend className="font-semibold text-slate-900">
           The publication
         </legend>
+        <DoiFill
+          onFound={(found) =>
+            setV((old) => ({
+              ...old,
+              // Only what Crossref knows; anything it leaves blank stays as typed.
+              ...Object.fromEntries(
+                Object.entries(found)
+                  .filter(([k, x]) => k in old && x !== "" && x != null)
+                  .map(([k, x]) => [k, String(x)]),
+              ),
+            }))
+          }
+        />
         <Select
           id="kind"
           label="Type"
@@ -410,5 +325,226 @@ export function PublicationForm({ initial }: { initial?: MyPublication }) {
         )}
       </div>
     </form>
+  );
+}
+
+type Found = Partial<Record<Key, string | number | null>>;
+
+/** Paste a DOI and the publication's details come from Crossref. */
+function DoiFill({ onFound }: { onFound: (found: Found) => void }) {
+  const [doi, setDoi] = useState("");
+  const [state, setState] = useState<"" | "busy" | "done">("");
+  const [error, setError] = useState("");
+
+  async function fill() {
+    if (!doi.trim()) return setError("Paste the DOI first.");
+    setState("busy");
+    setError("");
+    const r = await api<Found>(
+      "GET",
+      `/my-publications/lookup/?doi=${encodeURIComponent(doi.trim())}`,
+    );
+    if (r.ok) {
+      onFound(r.data);
+      setState("done");
+    } else {
+      if (r.status === 401) return goToLogin();
+      setState("");
+      setError(
+        r.status === 429
+          ? "Too many lookups for now. Please fill in the form by hand or try later."
+          : r.error,
+      );
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-brand-200 bg-brand-50/60 p-4">
+      <label
+        htmlFor="doi-fill"
+        className="flex items-center gap-2 text-sm font-medium text-slate-800"
+      >
+        <Wand2 className="size-4 text-brand-700" aria-hidden />
+        Have a DOI? Fill in the form from it
+      </label>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <input
+          id="doi-fill"
+          value={doi}
+          onChange={(e) => {
+            setDoi(e.target.value);
+            setState("");
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              fill();
+            }
+          }}
+          placeholder="e.g. 10.3126/bicjom.v2i1.84323 or https://doi.org/…"
+          className={cn(inputCls, "mt-0 min-w-0 flex-1")}
+        />
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={fill}
+          disabled={state === "busy"}
+        >
+          {state === "busy" ? "Looking up…" : "Fill in"}
+        </Button>
+      </div>
+      {error ? (
+        <p className="mt-2 text-xs text-red-600">{error}</p>
+      ) : state === "done" ? (
+        <p className="mt-2 text-xs text-emerald-700">
+          Filled in from Crossref. Please check the details below and add
+          anything missing.
+        </p>
+      ) : (
+        <p className="mt-2 text-xs text-slate-500">
+          The title, authors, journal, year, volume, issue and pages are filled
+          in for you.
+        </p>
+      )}
+    </div>
+  );
+}
+
+export type AboutValues = Record<(typeof ABOUT_KEYS)[number], string>;
+export const ABOUT_KEYS = [
+  "role",
+  "programme",
+  "student_id",
+  "student_email",
+  "semester",
+] as const;
+
+/** Who is adding the publication: shared by the form and the ORCID import. */
+export function AboutYou<T extends AboutValues>({
+  v,
+  setV,
+  err,
+  field,
+}: {
+  v: T;
+  setV: Dispatch<SetStateAction<T>>;
+  err: (k: keyof AboutValues) => string | undefined;
+  field: (k: keyof AboutValues) => {
+    name: string;
+    value: string;
+    onChange: (e: { target: { value: string } }) => void;
+    error?: string;
+  };
+}) {
+  return (
+    <fieldset className="space-y-4">
+      <legend className="font-semibold text-slate-900">About you</legend>
+      <div>
+        <span className="block text-sm font-medium text-slate-700">
+          You are adding this as <span className="text-red-600">*</span>
+        </span>
+        <div className="mt-2 flex flex-wrap gap-2" role="radiogroup">
+          {ROLES.map((r) => (
+            <label
+              key={r.value}
+              className={cn(
+                "cursor-pointer rounded-md px-4 py-2 text-sm ring-1 ring-inset",
+                v.role === r.value
+                  ? "bg-brand-700 text-white ring-brand-700"
+                  : "bg-white text-slate-700 ring-slate-300 hover:bg-slate-50",
+              )}
+            >
+              <input
+                type="radio"
+                name="role"
+                value={r.value}
+                checked={v.role === r.value}
+                onChange={(e) => {
+                  const role = e.target.value;
+                  setV((old) => ({
+                    ...old,
+                    role,
+                    // A department is not a programme, and vice versa.
+                    ...(isStudent(role) !== isStudent(old.role) && {
+                      programme: "",
+                      semester: "",
+                    }),
+                  }));
+                }}
+                className="sr-only"
+              />
+              {r.label}
+            </label>
+          ))}
+        </div>
+      </div>
+      {isStudent(v.role) ? (
+        <div className="grid gap-4 rounded-xl border border-slate-200 bg-slate-50/60 p-4 sm:grid-cols-2">
+          <p className="text-sm text-slate-600 sm:col-span-2">
+            {v.role === "alumni"
+              ? "Your details as a BIC student, so the RMC can check them."
+              : "Your BIC student details, so the RMC can check them."}{" "}
+            They are not shown on the website.
+          </p>
+          <Field label="Student ID" required {...field("student_id")} />
+          <Field
+            label="Student email"
+            type="email"
+            required
+            hint="The email the college gave you"
+            {...field("student_email")}
+          />
+          <Select
+            id="programme"
+            label="Programme"
+            required
+            value={v.programme in PROGRAMMES ? v.programme : ""}
+            onChange={(x) =>
+              setV((old) => ({
+                ...old,
+                programme: x,
+                // Keep the term only if the new programme has it.
+                semester:
+                  Number(old.semester) <= (PROGRAMMES[x] ?? 0)
+                    ? old.semester
+                    : "",
+              }))
+            }
+            options={Object.keys(PROGRAMMES).map((p) => ({
+              value: p,
+              label: p,
+            }))}
+            error={err("programme")}
+          />
+          <Select
+            id="semester"
+            label={termLabel(v.programme)}
+            required
+            value={v.semester}
+            onChange={(x) => setV((old) => ({ ...old, semester: x }))}
+            placeholder={v.programme ? "Choose…" : "Choose the programme first"}
+            options={Array.from(
+              { length: PROGRAMMES[v.programme] ?? 0 },
+              (_, i) => ({
+                value: String(i + 1),
+                label: `${ordinal(i + 1)} ${termLabel(v.programme).toLowerCase()}`,
+              }),
+            )}
+            error={err("semester")}
+            hint={
+              v.role === "alumni"
+                ? `Your ${termLabel(v.programme).toLowerCase()} when you did this research`
+                : undefined
+            }
+          />
+        </div>
+      ) : (
+        <Field
+          label="Department"
+          hint="e.g. Faculty of Management, Research Management Cell"
+          {...field("programme")}
+        />
+      )}
+    </fieldset>
   );
 }
