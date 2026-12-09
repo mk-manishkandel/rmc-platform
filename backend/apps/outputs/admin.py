@@ -1,10 +1,13 @@
 from django.contrib import admin, messages
+from django.core.exceptions import PermissionDenied
+from django.http import JsonResponse
+from django.urls import path
 from django.utils import timezone
 from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 from unfold.decorators import display
 
-from . import services
+from . import lookup, services
 from .models import Publication
 
 S = Publication.Status
@@ -64,6 +67,28 @@ class PublicationAdmin(ModelAdmin):
             },
         ),
     )
+
+    class Media:
+        js = ["outputs/doi-fill.js"]
+
+    def get_urls(self):
+        extra = [
+            path(
+                "doi-lookup/",
+                self.admin_site.admin_view(self.doi_lookup),
+                name="outputs_publication_doi_lookup",
+            )
+        ]
+        return extra + super().get_urls()
+
+    def doi_lookup(self, request):
+        """The same Crossref lookup as the public form, for the admin's Fill in button."""
+        if not (self.has_add_permission(request) or self.has_change_permission(request)):
+            raise PermissionDenied
+        try:
+            return JsonResponse(lookup.crossref(request.GET.get("doi", "")))
+        except lookup.LookupFailed as e:
+            return JsonResponse({"detail": str(e)}, status=400)
 
     @display(description="Title", ordering="title")
     def title_short(self, obj):

@@ -156,3 +156,17 @@ def test_import_ignores_works_not_on_the_record(author, client):
         content_type="application/json",
     )
     assert r.status_code == 200 and r.json()["created"] == 0
+
+
+def test_admin_fill_in_from_doi(db, client):
+    url = "/admin/outputs/publication/doi-lookup/?doi=10.3126/bicjom.v2i1.84323"
+    # Not for the public or ordinary users: the admin login page instead.
+    assert client.get(url).status_code == 302
+    admin = get_user_model().objects.create_superuser(
+        email="rmc@example.com", password="pw-123456!"
+    )
+    client.force_login(admin)
+    r = client.get(url)
+    assert r.status_code == 200 and r.json()["pages"] == "1-17"
+    r = client.get("/admin/outputs/publication/doi-lookup/?doi=10.9999/none")
+    assert r.status_code == 400 and "No publication" in r.json()["detail"]
