@@ -1,56 +1,13 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import {
-  BookOpen,
-  GraduationCap,
-  HandCoins,
-  Lightbulb,
-  Presentation,
-  Briefcase,
-} from "lucide-react";
 import { StaticPage } from "@/components/static-page";
+import { RMC_WORK as WORK } from "@/lib/rmc";
 
 export const metadata: Metadata = {
   title: "About RMC",
   description:
     "The Research Management Cell (BIC-RMC) of Boston International College builds a research culture among faculty and students, publishes the BIC Journal of Management and organises research conferences.",
 };
-
-// Source: bostoncollege.edu.np/bic-research (BIC Research Management Cell page).
-const WORK = [
-  {
-    icon: Lightbulb,
-    title: "Research culture",
-    text: "Faculty development programmes, workshops and seminars that build research skills in management and related fields.",
-  },
-  {
-    icon: GraduationCap,
-    title: "Graduate Research Projects",
-    text: "A structured approach that supports students in completing their GRP and other research to a high standard.",
-  },
-  {
-    icon: BookOpen,
-    title: "BIC Journal of Management",
-    text: "A double-blind peer-reviewed, open-access journal for publishing the research of scholars in Nepal and abroad.",
-    href: "/journals/bic-jom",
-  },
-  {
-    icon: Presentation,
-    title: "Conferences",
-    text: "National and international research conferences that create room for academic dialogue and collaboration.",
-    href: "/conferences",
-  },
-  {
-    icon: HandCoins,
-    title: "Grants and collaboration",
-    text: "Help for faculty and students to secure research grants and to work on joint research.",
-  },
-  {
-    icon: Briefcase,
-    title: "Applied learning",
-    text: "Internships, project work, GRP and summer projects organised so that they connect with academic research.",
-  },
-];
 
 type Member = [name: string, role: string, position: string, degree: string];
 

@@ -10,6 +10,7 @@ import { ConferenceCard } from "@/components/conference-bits";
 import { ButtonLink, Container } from "@/components/ui";
 import { api } from "@/lib/api";
 import { formatDate } from "@/lib/format";
+import { RMC_WORK } from "@/lib/rmc";
 import type { EditionSummary, JournalDetail } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -65,35 +66,34 @@ export default async function HomePage() {
         <Container className="grid items-center gap-12 py-16 sm:py-20 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-16">
           <div>
             <p className="text-sm font-semibold tracking-wide text-brand-700 uppercase">
-              Research Management Cell · Boston International College
+              Boston International College · Bharatpur, Chitwan
             </p>
             <h1 className="mt-4 max-w-3xl font-serif text-4xl leading-tight font-semibold text-slate-900 sm:text-5xl">
-              Peer-reviewed research in management, open to every reader
+              Research Management Cell
             </h1>
             <p className="mt-5 max-w-2xl text-lg leading-relaxed text-slate-600">
-              We publish{" "}
+              BIC-RMC builds a research culture among faculty and students. We
+              publish the peer-reviewed, open-access{" "}
               {primary ? (
-                <em className="not-italic font-medium text-slate-800">
+                <Link
+                  href={`/journals/${primary.slug}`}
+                  className="font-medium text-slate-800 hover:text-brand-700 hover:underline"
+                >
                   {primary.name}
-                </em>
+                </Link>
               ) : (
-                "our journals"
-              )}{" "}
-              and support researchers from first draft to published, citable
-              article.
+                "BIC Journal of Management"
+              )}
+              , organise national and international research conferences, and
+              support researchers from first draft to published article.
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
               <ButtonLink href="/submit">
                 Submit a paper <ArrowRight className="size-4" aria-hidden />
               </ButtonLink>
-              {primary && (
-                <ButtonLink
-                  href={`/journals/${primary.slug}/archive`}
-                  variant="secondary"
-                >
-                  Browse the archive
-                </ButtonLink>
-              )}
+              <ButtonLink href="/about" variant="secondary">
+                About RMC
+              </ButtonLink>
             </div>
           </div>
 
@@ -112,9 +112,12 @@ export default async function HomePage() {
           <dl className="grid grid-cols-2 border-t border-slate-200 py-6 text-sm sm:grid-cols-4">
             {[
               ["Articles published", String(articleTotal)],
-              ["Issues", String(issues.length)],
-              ["ISSN (online)", primary?.issn_online || "—"],
-              ["Licence", "CC BY 4.0, with DOIs"],
+              ["Journal issues", String(issues.length)],
+              [
+                "Conferences held",
+                String(conferences.filter((c) => !c.upcoming).length),
+              ],
+              ["Open access", "CC BY 4.0"],
             ].map(([label, value]) => (
               <div
                 key={label}
@@ -131,6 +134,8 @@ export default async function HomePage() {
       </section>
 
       {featured && <CallBand featured={featured} others={others} />}
+
+      <AboutBand />
 
       {/* Latest research, with the issue list beside it */}
       {primary && latest && (
@@ -435,6 +440,58 @@ function CallBand({
             </div>
           )}
         </div>
+      </Container>
+    </section>
+  );
+}
+
+/** Who the cell is and what it does, linking to the full About page. */
+function AboutBand() {
+  return (
+    <section
+      aria-labelledby="about-heading"
+      className="border-b border-slate-200"
+    >
+      <Container className="grid gap-10 py-16 lg:grid-cols-[20rem_minmax(0,1fr)] lg:gap-16">
+        <div>
+          <h2
+            id="about-heading"
+            className="font-serif text-2xl font-semibold text-slate-900"
+          >
+            About the cell
+          </h2>
+          <p className="mt-3 leading-relaxed text-slate-600">
+            Boston International College set up the Research Management Cell to
+            bring research into teaching and raise the college to global
+            standards of scholarship. The cell follows the guidelines of the
+            University Grants Commission and Pokhara University.
+          </p>
+          <Link
+            href="/about"
+            className="mt-4 inline-flex items-center gap-1 text-sm font-medium text-brand-700 hover:underline"
+          >
+            Our team and committee <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        </div>
+        <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
+          {RMC_WORK.map(({ icon: Icon, title, text, href }) => (
+            <li key={title}>
+              <Icon className="size-5 text-brand-600" aria-hidden />
+              <h3 className="mt-2 font-semibold text-slate-900">
+                {href ? (
+                  <Link href={href} className="hover:text-brand-700">
+                    {title}
+                  </Link>
+                ) : (
+                  title
+                )}
+              </h3>
+              <p className="mt-1 text-sm leading-relaxed text-slate-600">
+                {text}
+              </p>
+            </li>
+          ))}
+        </ul>
       </Container>
     </section>
   );
