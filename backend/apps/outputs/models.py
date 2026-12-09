@@ -27,6 +27,7 @@ class Publication(TimeStampedModel):
     class Kind(models.TextChoices):
         JOURNAL = "journal_article", "Journal article"
         CONFERENCE = "conference_paper", "Conference paper"
+        CASE_STUDY = "case_study", "Case study"
         CHAPTER = "book_chapter", "Book chapter"
         BOOK = "book", "Book"
         REPORT = "report", "Report or working paper"

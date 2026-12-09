@@ -48,6 +48,7 @@ export type PublicationPage = {
 export const KINDS: Option[] = [
   { value: "journal_article", label: "Journal article" },
   { value: "conference_paper", label: "Conference paper" },
+  { value: "case_study", label: "Case study" },
   { value: "book_chapter", label: "Book chapter" },
   { value: "book", label: "Book" },
   { value: "report", label: "Report or working paper" },
