@@ -497,30 +497,32 @@ function AboutBand() {
           </Link>
         </div>
 
-        <ul className="grid content-start gap-4 sm:grid-cols-2 xl:grid-cols-3">
+        <ul className="grid content-start gap-4 md:grid-cols-2">
           {RMC_WORK.map(({ icon: Icon, title, text, href }) => {
             const body = (
               <>
-                <span className="grid size-10 place-items-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+                <span className="grid size-11 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100">
                   <Icon className="size-5" aria-hidden />
                 </span>
-                <h3 className="mt-4 font-semibold text-slate-900">{title}</h3>
-                <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
-                  {text}
-                </p>
-                {href && (
-                  <span className="mt-auto inline-flex items-center gap-1 pt-4 text-sm font-medium text-brand-700">
-                    Explore{" "}
-                    <ArrowRight
-                      className="size-4 transition-transform group-hover:translate-x-0.5"
-                      aria-hidden
-                    />
-                  </span>
-                )}
+                <div className="flex min-w-0 flex-col">
+                  <h3 className="font-semibold text-slate-900">{title}</h3>
+                  <p className="mt-1.5 text-sm leading-relaxed text-slate-600">
+                    {text}
+                  </p>
+                  {href && (
+                    <span className="mt-auto inline-flex items-center gap-1 pt-3 text-sm font-medium text-brand-700">
+                      Explore{" "}
+                      <ArrowRight
+                        className="size-4 transition-transform group-hover:translate-x-0.5"
+                        aria-hidden
+                      />
+                    </span>
+                  )}
+                </div>
               </>
             );
             const card =
-              "flex h-full flex-col rounded-xl border border-slate-200 bg-white p-6";
+              "flex h-full gap-4 rounded-xl border border-slate-200 bg-white p-6";
             return (
               <li key={title}>
                 {href ? (
