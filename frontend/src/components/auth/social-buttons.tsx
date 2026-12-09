@@ -2,9 +2,17 @@
 
 import { providerRedirect } from "@/lib/auth";
 
-export function SocialButtons({ next = "/dashboard" }: { next?: string }) {
+export function SocialButtons({
+  next = "/dashboard",
+  inline = false,
+}: {
+  next?: string;
+  /** Side by side on wider cards. */
+  inline?: boolean;
+}) {
   return (
-    <div className="space-y-2">
+    <div>
+      <div className={inline ? "grid gap-2 sm:grid-cols-2" : "space-y-2"}>
       <button
         type="button"
         onClick={() => providerRedirect("google", next)}
@@ -28,7 +36,8 @@ export function SocialButtons({ next = "/dashboard" }: { next?: string }) {
         </span>
         Continue with ORCID
       </button>
-      <div className="relative py-3 text-center text-xs text-slate-400">
+      </div>
+      <div className="relative mt-2 py-3 text-center text-xs text-slate-400">
         <span className="relative z-10 bg-white px-2">or with email</span>
         <span className="absolute inset-x-0 top-1/2 border-t border-slate-200" aria-hidden />
       </div>

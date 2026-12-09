@@ -62,6 +62,7 @@ export default function RegisterPage() {
   ];
   return (
     <AuthCard
+      wide
       title="Create your account"
       subtitle={
         <>
@@ -75,14 +76,14 @@ export default function RegisterPage() {
         </>
       }
     >
-      <SocialButtons />
+      <SocialButtons inline />
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {generalErrors(errors, known).map((m) => (
           <Alert key={m} tone="error">
             {m}
           </Alert>
         ))}
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
           <Field
             label="Given name"
             name="given_name"
@@ -97,47 +98,51 @@ export default function RegisterPage() {
             error={errorFor(errors, "family_name")}
           />
         </div>
-        <Field
-          label="Email"
-          name="email"
-          type="email"
-          autoComplete="email"
-          required
-          error={errorFor(errors, "email")}
-        />
-        <Field
-          label="Password"
-          name="password"
-          type="password"
-          autoComplete="new-password"
-          required
-          minLength={10}
-          hint="At least 10 characters."
-          error={errorFor(errors, "password")}
-        />
-        <PhoneInput
-          id="phone"
-          label="Phone number"
-          required
-          value={phone}
-          defaultCountry="NP"
-          onChange={setPhone}
-          error={errorFor(errors, "phone")}
-        />
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <Field
+            label="Email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            error={errorFor(errors, "email")}
+          />
+          <Field
+            label="Password"
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            required
+            minLength={10}
+            hint="At least 10 characters."
+            error={errorFor(errors, "password")}
+          />
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2 [&>*]:min-w-0">
+          <PhoneInput
+            id="phone"
+            label="Phone number"
+            required
+            value={phone}
+            defaultCountry="NP"
+            onChange={setPhone}
+            error={errorFor(errors, "phone")}
+          />
+          <CountrySelect
+            id="country"
+            label="Country"
+            value={country}
+            onChange={setCountry}
+            required
+            error={errorFor(errors, "country")}
+          />
+        </div>
         <Field
           label="Institution / affiliation"
           name="affiliation"
           autoComplete="organization"
           required
           error={errorFor(errors, "affiliation")}
-        />
-        <CountrySelect
-          id="country"
-          label="Country"
-          value={country}
-          onChange={setCountry}
-          required
-          error={errorFor(errors, "country")}
         />
         <div>
           <label className="flex items-start gap-2 text-sm text-slate-700">
