@@ -25,6 +25,9 @@ export type Publication = {
 };
 
 export type MyPublication = Publication & {
+  student_id: string;
+  student_email: string;
+  semester: string;
   status: "pending" | "approved" | "rejected";
   status_label: string;
   admin_note: string;

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, ExternalLink, Plus, Search } from "lucide-react";
+import { Select } from "@/components/select";
 import { ButtonLink, Container, PageHeader } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn } from "@/lib/format";
@@ -92,39 +93,42 @@ export default async function PublicationsPage({
               />
             </span>
           </label>
-          <label>
-            <span className="sr-only">Type</span>
-            <select name="kind" defaultValue={params.kind} className={select}>
-              <option value="">All types</option>
-              {data.kinds.map((k) => (
-                <option key={k.value} value={k.value}>
-                  {k.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="sr-only">By</span>
-            <select name="role" defaultValue={params.role} className={select}>
-              <option value="">Students and faculty</option>
-              {data.roles.map((r) => (
-                <option key={r.value} value={r.value}>
-                  {r.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            <span className="sr-only">Year</span>
-            <select name="year" defaultValue={params.year} className={select}>
-              <option value="">Any year</option>
-              {data.years.map((y) => (
-                <option key={y} value={y}>
-                  {y}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            id="filter-kind"
+            label="Type"
+            hideLabel
+            name="kind"
+            defaultValue={params.kind}
+            options={[{ value: "", label: "All types" }, ...data.kinds]}
+            className="w-44"
+          />
+          <Select
+            id="filter-role"
+            label="By"
+            hideLabel
+            name="role"
+            defaultValue={params.role}
+            options={[
+              { value: "", label: "Students and faculty" },
+              ...data.roles,
+            ]}
+            className="w-52"
+          />
+          <Select
+            id="filter-year"
+            label="Year"
+            hideLabel
+            name="year"
+            defaultValue={params.year}
+            options={[
+              { value: "", label: "Any year" },
+              ...data.years.map((y) => ({
+                value: String(y),
+                label: String(y),
+              })),
+            ]}
+            className="w-32"
+          />
           <button
             type="submit"
             className="rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-brand-800"

@@ -7,6 +7,7 @@ import { PhoneInput } from "@/components/phone-input";
 import { Field } from "@/components/ui";
 import { cn } from "@/lib/format";
 import { type Author, isAttending, wordCount } from "@/lib/registrations";
+import { Select } from "@/components/select";
 
 export type RegForm = {
   phone: string;
@@ -222,20 +223,14 @@ export function RegFields({
             Your paper
           </legend>
           {topics.length > 0 && (
-            <div>
-              <Label htmlFor="track">Track / theme</Label>
-              <select
-                id="track"
-                className={inputCls}
-                value={value.track}
-                onChange={(e) => set("track")(e.target.value)}
-              >
-                <option value="">Choose a track…</option>
-                {topics.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </div>
+            <Select
+              id="track"
+              label="Track / theme"
+              value={value.track}
+              onChange={set("track")}
+              placeholder="Choose a track…"
+              options={topics.map((t) => ({ value: t, label: t }))}
+            />
           )}
           <Field label="Paper title" required {...ev("title")} />
           <AuthorsEditor

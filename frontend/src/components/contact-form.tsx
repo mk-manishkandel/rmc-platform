@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { api } from "@/lib/client";
 import { cn } from "@/lib/format";
 import { Alert, Button, Field } from "./ui";
+import { Select } from "@/components/select";
 
 export const TOPICS = [
   ["submission", "A paper I submitted"],
@@ -164,39 +165,16 @@ export function ContactForm({ topic }: { topic?: string }) {
           onChange={set("phone")}
           error={err("phone")}
         />
-        <div>
-          <label
-            htmlFor="topic"
-            className="block text-sm font-medium text-slate-700"
-          >
-            Topic <span className="text-red-600">*</span>
-          </label>
-          <select
-            id="topic"
-            name="topic"
-            required
-            className={cn(
-              input,
-              !form.topic && "text-slate-500",
-              err("topic") && "border-red-500",
-            )}
-            value={form.topic}
-            onChange={set("topic")}
-            aria-invalid={!!err("topic")}
-          >
-            <option value="" disabled>
-              Choose a topic…
-            </option>
-            {TOPICS.map(([value, label]) => (
-              <option key={value} value={value} className="text-slate-900">
-                {label}
-              </option>
-            ))}
-          </select>
-          {err("topic") && (
-            <p className="mt-1 text-xs text-red-600">Please choose a topic.</p>
-          )}
-        </div>
+        <Select
+          id="topic"
+          label="Topic"
+          required
+          value={form.topic}
+          onChange={(v) => set("topic")({ target: { value: v } })}
+          placeholder="Choose a topic…"
+          options={TOPICS.map(([value, label]) => ({ value, label }))}
+          error={err("topic") && "Please choose a topic."}
+        />
       </div>
       {form.topic === "submission" && (
         <p className="-mt-1 rounded-md bg-slate-50 px-3 py-2 text-sm text-slate-600">

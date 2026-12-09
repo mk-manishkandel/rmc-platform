@@ -28,6 +28,7 @@ import type {
   SubmissionAuthor,
   SubmissionFile,
 } from "@/lib/types";
+import { Select } from "@/components/select";
 
 /** The in-browser viewer for a file (opens in a new tab). */
 function viewUrl(f: SubmissionFile): string {
@@ -427,35 +428,23 @@ function DetailsStep({
   return (
     <Section title="About your paper">
       <Problems items={problems.filter((p) => p.field === "edition")} />
-      <div>
-        <label
-          htmlFor="article_type"
-          className="block text-sm font-medium text-slate-700"
-        >
-          Article type <span className="text-red-600">*</span>
-        </label>
-        <select
-          id="article_type"
-          className={input}
-          value={form.article_type ?? ""}
-          onChange={(e) =>
-            setForm({
-              ...form,
-              article_type: e.target.value ? Number(e.target.value) : null,
-            })
-          }
-        >
-          <option value="">Choose…</option>
-          {types.map((t) => (
-            <option key={t.id} value={t.id}>
-              {t.name}
-              {t.word_limit
-                ? ` (up to ${t.word_limit.toLocaleString()} words)`
-                : ""}
-            </option>
-          ))}
-        </select>
-      </div>
+      <Select
+        id="article_type"
+        label="Article type"
+        required
+        value={form.article_type ? String(form.article_type) : ""}
+        onChange={(v) =>
+          setForm({ ...form, article_type: v ? Number(v) : null })
+        }
+        options={types.map((t) => ({
+          value: String(t.id),
+          label:
+            t.name +
+            (t.word_limit
+              ? ` (up to ${t.word_limit.toLocaleString()} words)`
+              : ""),
+        }))}
+      />
       <Field
         label="Title"
         name="title"

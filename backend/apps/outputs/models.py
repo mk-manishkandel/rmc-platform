@@ -52,6 +52,10 @@ class Publication(TimeStampedModel):
         blank=True,
         help_text="e.g. MBA, BBA, Faculty of Management",
     )
+    # Students and alumni: so the RMC can check they study (or studied) at BIC. Not public.
+    student_id = models.CharField("student ID", max_length=40, blank=True)
+    student_email = models.EmailField("student email", blank=True)
+    semester = models.CharField(max_length=20, blank=True)
 
     kind = models.CharField("type", max_length=20, choices=Kind.choices, default=Kind.JOURNAL)
     title = models.CharField(max_length=500)
@@ -102,10 +106,22 @@ class Publication(TimeStampedModel):
     def __str__(self) -> str:
         return self.title
 
+    STUDENT_FIELDS = ("student_id", "student_email", "programme", "semester")
+
     def clean(self):
         self.doi = clean_doi(self.doi)
+        errors = {}
         if not (self.doi or self.url):
-            raise ValidationError("Give the DOI or a link to the published paper.")
+            errors["doi"] = "Give the DOI or a link to the published paper."
+        if self.role in (self.Role.STUDENT, self.Role.ALUMNI):
+            for f in self.STUDENT_FIELDS:
+                if not str(getattr(self, f) or "").strip():
+                    errors[f] = "Required for students and alumni."
+        else:
+            # Only students and alumni give these.
+            self.student_id = self.student_email = self.semester = ""
+        if errors:
+            raise ValidationError(errors)
         if self.year and self.year > timezone.now().year + 1:
             raise ValidationError({"year": "The year is in the future."})
 

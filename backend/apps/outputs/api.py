@@ -43,6 +43,9 @@ EDITABLE = [
     "keywords",
     "role",
     "programme",
+    "student_id",
+    "student_email",
+    "semester",
 ]
 
 
@@ -66,6 +69,9 @@ class MyPublicationSerializer(serializers.ModelSerializer):
     class Meta:
         model = Publication
         fields = PUBLIC_FIELDS + [
+            "student_id",
+            "student_email",
+            "semester",
             "status",
             "status_label",
             "admin_note",
@@ -88,6 +94,8 @@ class MyPublicationSerializer(serializers.ModelSerializer):
                 e.message_dict if hasattr(e, "error_dict") else {"doi": e.messages}
             ) from e
         attrs["doi"] = trial.doi
+        for key in ("student_id", "student_email", "semester"):
+            attrs[key] = getattr(trial, key)
         for key in ("title", "authors", "venue"):
             if key in attrs:
                 attrs[key] = " ".join(attrs[key].split())

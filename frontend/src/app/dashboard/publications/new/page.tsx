@@ -22,7 +22,8 @@ export default function Page() {
         Add a publication
       </h1>
       <p className="mt-1 mb-8 text-slate-600">
-        A paper, chapter or book that has already been published. The Research
+        For students, alumni, faculty and staff of Boston International College:
+        a paper, chapter or book that has already been published. The Research
         Management Cell checks it before it is listed on the website.
       </p>
       <PublicationForm />

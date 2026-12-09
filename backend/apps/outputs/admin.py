@@ -14,7 +14,15 @@ S = Publication.Status
 class PublicationAdmin(ModelAdmin):
     list_display = ["title_short", "authors_short", "role_badge", "kind", "year", "status_badge"]
     list_filter = ["status", "role", "kind", "year"]
-    search_fields = ["title", "authors", "venue", "keywords", "submitted_by__email"]
+    search_fields = [
+        "title",
+        "authors",
+        "venue",
+        "keywords",
+        "student_id",
+        "student_email",
+        "submitted_by__email",
+    ]
     list_per_page = 50
     actions = ["approve", "reject"]
     readonly_fields = ["submitted_by", "link_out", "reviewed_by", "reviewed_at", "created_at"]
@@ -46,7 +54,15 @@ class PublicationAdmin(ModelAdmin):
                 )
             },
         ),
-        ("Author", {"fields": (("role", "programme"),)}),
+        (
+            "Author",
+            {
+                "fields": (
+                    ("role", "programme"),
+                    ("student_id", "student_email", "semester"),
+                )
+            },
+        ),
     )
 
     @display(description="Title", ordering="title")

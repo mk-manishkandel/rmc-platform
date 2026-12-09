@@ -17,6 +17,9 @@ PAPER = {
     "doi": "https://doi.org/10.3126/jbss.v7i1.12345",
     "role": "student",
     "programme": "MBA",
+    "student_id": "BIC-MBA-2023-014",
+    "student_email": "asha.mba23@example.com",
+    "semester": "3",
 }
 
 
@@ -146,3 +149,39 @@ def test_reject_with_note_from_the_change_form(
     assert "working link" in mail.outbox[-1].body
     mine = client.get(f"/api/v1/my-publications/{pub.pk}/").json()
     assert mine["admin_note"].startswith("Please add")
+
+
+def test_students_and_alumni_give_their_student_details(
+    author, client, django_capture_on_commit_callbacks
+):
+    for role in ("student", "alumni"):
+        r = add(
+            client,
+            django_capture_on_commit_callbacks,
+            role=role,
+            student_id="",
+            student_email="",
+            semester="",
+            programme="",
+        )
+        assert r.status_code == 400
+        assert set(r.json()) >= {"student_id", "student_email", "semester", "programme"}
+    assert not Publication.objects.exists()
+    # Faculty don't: any student details sent are dropped.
+    r = add(client, django_capture_on_commit_callbacks, role="faculty", programme="")
+    assert r.status_code == 201, r.json()
+    pub = Publication.objects.get()
+    assert pub.student_id == "" and pub.semester == ""
+
+
+def test_student_details_stay_private(author, client, django_capture_on_commit_callbacks):
+    add(client, django_capture_on_commit_callbacks)
+    pub = Publication.objects.get()
+    assert "BIC-MBA-2023-014" in mail.outbox[-1].body
+    pub.status = S.APPROVED
+    pub.save()
+    item = client.get("/api/v1/publications/").json()["results"][0]
+    assert item["programme"] == "MBA"
+    assert not {"student_id", "student_email", "semester"} & set(item)
+    mine = client.get(f"/api/v1/my-publications/{pub.pk}/").json()
+    assert mine["student_id"] == "BIC-MBA-2023-014"

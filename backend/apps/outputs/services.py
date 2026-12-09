@@ -27,8 +27,14 @@ def submitted(pub: Publication, changed: bool = False) -> None:
         f"Published in: {pub.venue} ({pub.year})\n"
         f"Link: {pub.link}\n"
         f"Added by: {who.full_name if who else '-'} <{who.email if who else '-'}>, "
-        f"{pub.get_role_display()}\n\n"
-        f"Approve or reject it in the admin: {admin}\n"
+        f"{pub.get_role_display()}"
+        + (f", {pub.programme}" if pub.programme else "")
+        + (
+            f"\nStudent ID: {pub.student_id} · {pub.student_email} · semester {pub.semester}"
+            if pub.student_id
+            else ""
+        )
+        + f"\n\nApprove or reject it in the admin: {admin}\n"
     )
     transaction.on_commit(
         lambda: send_email.delay(f"[Publications] {what}", body, [settings.CONTACT_EMAIL])
