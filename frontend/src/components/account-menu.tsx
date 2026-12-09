@@ -1,7 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { LayoutDashboard, LogOut, Settings, UserRound } from "lucide-react";
+import {
+  Globe,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  UserRound,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { auth, type AuthUser } from "@/lib/auth";
 
@@ -112,6 +118,14 @@ export function AccountMenu() {
           >
             <LayoutDashboard className="size-4 text-slate-400" aria-hidden />{" "}
             Dashboard
+          </Link>
+          <Link
+            href="/home"
+            role="menuitem"
+            className={item}
+            onClick={() => setOpen(false)}
+          >
+            <Globe className="size-4 text-slate-400" aria-hidden /> Website home
           </Link>
           <Link
             href="/account"
