@@ -31,9 +31,18 @@ const FIELDS = [
 type Key = (typeof FIELDS)[number];
 type Values = Record<Key, string>;
 
-const SEMESTERS = ["1", "2", "3", "4", "5", "6", "7", "8"];
-const ordinal = (n: string) =>
-  n + ({ "1": "st", "2": "nd", "3": "rd" }[n] ?? "th") + " semester";
+// BIC programmes and how many terms each has: MBA runs in trimesters, the rest in semesters.
+const PROGRAMMES: Record<string, number> = {
+  BBA: 8,
+  "BBA-Finance": 8,
+  BCSIT: 8,
+  BHM: 8,
+  BCIS: 8,
+  MBA: 6,
+};
+const termLabel = (programme: string) =>
+  programme === "MBA" ? "Trimester" : "Semester";
+const ordinal = (n: number) => n + ({ 1: "st", 2: "nd", 3: "rd" }[n] ?? "th");
 
 /** Students and alumni give their BIC student details, so the RMC can check them. */
 const isStudent = (role: string) => role === "student" || role === "alumni";
@@ -51,6 +60,8 @@ function localErrors(v: Values): Record<string, string[]> {
       "semester",
     ] as const)
       if (!v[k].trim()) e[k] = ["Required for students and alumni."];
+    if (v.programme && !(v.programme in PROGRAMMES))
+      e.programme = ["Choose a BIC programme."];
     if (v.student_email && !/^\S+@\S+\.\S+$/.test(v.student_email))
       e.student_email = ["Enter a valid email address."];
   }
@@ -189,7 +200,18 @@ export function PublicationForm({ initial }: { initial?: MyPublication }) {
                   name="role"
                   value={r.value}
                   checked={v.role === r.value}
-                  onChange={set("role")}
+                  onChange={(e) => {
+                    const role = e.target.value;
+                    setV((old) => ({
+                      ...old,
+                      role,
+                      // A department is not a programme, and vice versa.
+                      ...(isStudent(role) !== isStudent(old.role) && {
+                        programme: "",
+                        semester: "",
+                      }),
+                    }));
+                  }}
                   className="sr-only"
                 />
                 {r.label}
@@ -213,23 +235,48 @@ export function PublicationForm({ initial }: { initial?: MyPublication }) {
               hint="The email the college gave you"
               {...field("student_email")}
             />
-            <Field
+            <Select
+              id="programme"
               label="Programme"
               required
-              hint="e.g. MBA, BBA, BIM"
-              {...field("programme")}
+              value={v.programme in PROGRAMMES ? v.programme : ""}
+              onChange={(x) =>
+                setV((old) => ({
+                  ...old,
+                  programme: x,
+                  // Keep the term only if the new programme has it.
+                  semester:
+                    Number(old.semester) <= (PROGRAMMES[x] ?? 0)
+                      ? old.semester
+                      : "",
+                }))
+              }
+              options={Object.keys(PROGRAMMES).map((p) => ({
+                value: p,
+                label: p,
+              }))}
+              error={err("programme")}
             />
             <Select
               id="semester"
-              label="Semester"
+              label={termLabel(v.programme)}
               required
               value={v.semester}
               onChange={(x) => setV((old) => ({ ...old, semester: x }))}
-              options={SEMESTERS.map((n) => ({ value: n, label: ordinal(n) }))}
+              placeholder={
+                v.programme ? "Choose…" : "Choose the programme first"
+              }
+              options={Array.from(
+                { length: PROGRAMMES[v.programme] ?? 0 },
+                (_, i) => ({
+                  value: String(i + 1),
+                  label: `${ordinal(i + 1)} ${termLabel(v.programme).toLowerCase()}`,
+                }),
+              )}
               error={err("semester")}
               hint={
                 v.role === "alumni"
-                  ? "Your semester when you did this research"
+                  ? `Your ${termLabel(v.programme).toLowerCase()} when you did this research`
                   : undefined
               }
             />

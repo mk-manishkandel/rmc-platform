@@ -30,7 +30,8 @@ def submitted(pub: Publication, changed: bool = False) -> None:
         f"{pub.get_role_display()}"
         + (f", {pub.programme}" if pub.programme else "")
         + (
-            f"\nStudent ID: {pub.student_id} · {pub.student_email} · semester {pub.semester}"
+            f"\nStudent ID: {pub.student_id} · {pub.student_email}"
+            f" · {pub.term_label} {pub.semester}"
             if pub.student_id
             else ""
         )

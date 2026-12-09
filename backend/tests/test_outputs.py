@@ -174,6 +174,19 @@ def test_students_and_alumni_give_their_student_details(
     assert pub.student_id == "" and pub.semester == ""
 
 
+def test_programme_and_term_must_fit(author, client, django_capture_on_commit_callbacks):
+    # MBA runs in six trimesters; the bachelor's programmes in eight semesters.
+    r = add(client, django_capture_on_commit_callbacks, programme="MBA", semester="7")
+    assert r.status_code == 400 and "trimester" in r.json()["semester"][0]
+    r = add(client, django_capture_on_commit_callbacks, programme="BIM", semester="2")
+    assert r.status_code == 400 and "programme" in r.json()
+    r = add(client, django_capture_on_commit_callbacks, programme="BBA-Finance", semester="8")
+    assert r.status_code == 201, r.json()
+    r = add(client, django_capture_on_commit_callbacks, programme="MBA", semester="6")
+    assert r.status_code == 201, r.json()
+    assert "trimester 6" in mail.outbox[-1].body
+
+
 def test_student_details_stay_private(author, client, django_capture_on_commit_callbacks):
     add(client, django_capture_on_commit_callbacks)
     pub = Publication.objects.get()

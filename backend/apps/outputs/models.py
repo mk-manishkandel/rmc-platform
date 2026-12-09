@@ -108,6 +108,12 @@ class Publication(TimeStampedModel):
         return self.title
 
     STUDENT_FIELDS = ("student_id", "student_email", "programme", "semester")
+    # BIC programmes and how many terms each has: MBA runs in trimesters, the rest in semesters.
+    PROGRAMMES = {"BBA": 8, "BBA-Finance": 8, "BCSIT": 8, "BHM": 8, "BCIS": 8, "MBA": 6}
+
+    @property
+    def term_label(self) -> str:
+        return "trimester" if self.programme == "MBA" else "semester"
 
     def clean(self):
         self.doi = clean_doi(self.doi)
@@ -118,6 +124,15 @@ class Publication(TimeStampedModel):
             for f in self.STUDENT_FIELDS:
                 if not str(getattr(self, f) or "").strip():
                     errors[f] = "Required for students and alumni."
+            terms = self.PROGRAMMES.get(self.programme)
+            if self.programme and terms is None:
+                errors["programme"] = "Choose a BIC programme."
+            elif (
+                terms
+                and self.semester
+                and self.semester not in {str(n) for n in range(1, terms + 1)}
+            ):
+                errors["semester"] = f"Choose a {self.term_label} from 1 to {terms}."
         else:
             # Only students and alumni give these.
             self.student_id = self.student_email = self.semester = ""
