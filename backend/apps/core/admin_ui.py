@@ -48,6 +48,13 @@ def registrations_badge(request) -> str:
     return str(n) if n else ""
 
 
+def publications_badge(request) -> str:
+    from apps.outputs.models import Publication
+
+    n = Publication.objects.filter(status=Publication.Status.PENDING).count()
+    return str(n) if n else ""
+
+
 def navigation(request) -> list[dict]:
     """Sidebar grouped by task rather than by Django app."""
     link = reverse_lazy
@@ -73,6 +80,13 @@ def navigation(request) -> list[dict]:
                     "link": link("admin:submissions_submission_changelist"),
                     "permission": _perm("submissions.view_submission"),
                     "badge": "apps.core.admin_ui.new_submissions_badge",
+                },
+                {
+                    "title": "Student & faculty publications",
+                    "icon": "school",
+                    "link": link("admin:outputs_publication_changelist"),
+                    "permission": _perm("outputs.view_publication"),
+                    "badge": "apps.core.admin_ui.publications_badge",
                 },
                 {
                     "title": "Contact messages",

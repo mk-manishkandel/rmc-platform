@@ -6,6 +6,7 @@ import { MobileNav } from "./mobile-nav";
 const nav = [
   { href: "/journals", label: "Journals" },
   { href: "/conferences", label: "Conferences" },
+  { href: "/publications", label: "Publications" },
   { href: "/journals/bic-jom/submit", label: "Submit a paper" },
   { href: "/about", label: "About RMC" },
 ];

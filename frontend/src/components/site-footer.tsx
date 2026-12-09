@@ -24,8 +24,12 @@ const groups = [
     links: [
       { href: "/about", label: "About RMC" },
       { href: "/conferences", label: "Conferences" },
+      { href: "/publications", label: "Student & faculty publications" },
       { href: "/contact", label: "Contact" },
-      { href: "https://bostoncollege.edu.np", label: "Boston International College" },
+      {
+        href: "https://bostoncollege.edu.np",
+        label: "Boston International College",
+      },
     ],
   },
 ];
@@ -36,8 +40,16 @@ export function SiteFooter() {
       <Container className="grid gap-8 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div>
           {/* eslint-disable-next-line @next/next/no-img-element -- static SVG, nothing to optimise */}
-          <img src="/bic-logo.svg" alt="Boston International College" className="mb-4 h-16 w-auto" width={91} height={64} />
-          <p className="font-semibold text-slate-900">Research Management Cell</p>
+          <img
+            src="/bic-logo.svg"
+            alt="Boston International College"
+            className="mb-4 h-16 w-auto"
+            width={91}
+            height={64}
+          />
+          <p className="font-semibold text-slate-900">
+            Research Management Cell
+          </p>
           <p className="mt-2 text-sm text-slate-600">
             Boston International College
             <br />
@@ -50,7 +62,10 @@ export function SiteFooter() {
             <ul className="mt-3 space-y-2 text-sm">
               {g.links.map((l) => (
                 <li key={l.href}>
-                  <Link href={l.href} className="text-slate-600 hover:text-brand-700">
+                  <Link
+                    href={l.href}
+                    className="text-slate-600 hover:text-brand-700"
+                  >
                     {l.label}
                   </Link>
                 </li>
@@ -61,8 +76,14 @@ export function SiteFooter() {
       </Container>
       <div className="border-t border-slate-200">
         <Container className="flex flex-col gap-2 py-4 text-xs text-slate-500 sm:flex-row sm:justify-between">
-          <p>© {new Date().getFullYear()} Research Management Cell, Boston International College.</p>
-          <p>Published articles are open access under CC BY 4.0 unless stated otherwise.</p>
+          <p>
+            © {new Date().getFullYear()} Research Management Cell, Boston
+            International College.
+          </p>
+          <p>
+            Published articles are open access under CC BY 4.0 unless stated
+            otherwise.
+          </p>
         </Container>
       </div>
     </footer>

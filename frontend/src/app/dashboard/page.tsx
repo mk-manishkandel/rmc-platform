@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   ArrowRight,
+  BookOpenCheck,
   CalendarDays,
   FilePlus2,
   Inbox,
@@ -214,6 +215,30 @@ export default function DashboardPage() {
           </div>
         </section>
       )}
+
+      <Link
+        href="/dashboard/publications"
+        className="group mt-10 flex items-center justify-between gap-4 rounded-xl border border-slate-200 p-5 transition-colors hover:border-brand-300 hover:bg-brand-50/30"
+      >
+        <span className="flex items-start gap-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-lg bg-brand-50 text-brand-700 ring-1 ring-brand-100">
+            <BookOpenCheck className="size-5" aria-hidden />
+          </span>
+          <span>
+            <span className="font-medium text-slate-900 group-hover:text-brand-800">
+              My publications
+            </span>
+            <span className="block text-sm text-slate-600">
+              Published a paper elsewhere? Add it to the student & faculty
+              publications page.
+            </span>
+          </span>
+        </span>
+        <ArrowRight
+          className="size-4 shrink-0 text-slate-500 transition-transform group-hover:translate-x-0.5"
+          aria-hidden
+        />
+      </Link>
 
       {regs.length > 0 && (
         <section className="mt-10">

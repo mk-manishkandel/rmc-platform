@@ -17,6 +17,7 @@ api_v1 = [
     path("", include("apps.publishing.urls")),
     path("", include("apps.submissions.urls")),
     path("", include("apps.conferences.urls")),
+    path("", include("apps.outputs.urls")),
 ]
 
 urlpatterns = [

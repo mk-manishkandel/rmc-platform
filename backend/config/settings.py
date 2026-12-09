@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     "apps.publishing",
     "apps.submissions",
     "apps.conferences",
+    "apps.outputs",
 ]
 
 MIDDLEWARE = [
