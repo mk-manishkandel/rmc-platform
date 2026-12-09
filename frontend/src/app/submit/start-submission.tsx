@@ -238,7 +238,7 @@ export function StartSubmission({
             <p className="text-sm text-slate-600">
               Log in or create a free account to submit.
             </p>
-            <Button className="w-full" onClick={goToLogin}>
+            <Button className="w-full" onClick={() => goToLogin()}>
               <LogIn className="size-4" aria-hidden /> Log in to continue
             </Button>
             <ButtonLink href="/register" variant="secondary" className="w-full">
