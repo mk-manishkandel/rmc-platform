@@ -348,7 +348,7 @@ function DoiFill({ onFound }: { onFound: (found: Found) => void }) {
       onFound(r.data);
       setState("done");
     } else {
-      if (r.status === 401) return goToLogin();
+      if (r.status === 401 || r.status === 403) return goToLogin();
       setState("");
       setError(
         r.status === 429
