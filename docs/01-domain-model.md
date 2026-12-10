@@ -665,7 +665,7 @@ stateDiagram-v2
     desk_rejected --> screening : appeal overturned
 ```
 
-Rules enforced in code (django-fsm-2 transitions):
+Rules for transitions (status changes go through `apps/submissions/services.py`; django-fsm-2 is not used yet):
 - Only the submitter can submit, resubmit or withdraw.
 - Screening and decisions require an editor role for that edition.
 - A guest or section editor's decision is saved as a **recommendation**. The editor-in-chief confirms it before the letter is sent. This can be switched off per venue.
