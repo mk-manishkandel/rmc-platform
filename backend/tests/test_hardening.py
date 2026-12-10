@@ -233,3 +233,58 @@ def test_outside_address_without_proxy_header_is_still_throttled(settings):
     throttle = _one_per_minute()
     assert throttle.allow_request(_anon_request(REMOTE_ADDR="198.51.100.20"), None) is True
     assert throttle.allow_request(_anon_request(REMOTE_ADDR="198.51.100.20"), None) is False
+
+
+# --- Permission grid on the Group and User admin pages -----------------------------
+
+
+@pytest.fixture
+def superuser(db):
+    return get_user_model().objects.create_superuser(
+        email="root@example.com", password="pw-123456!"
+    )
+
+
+def _perm(app, codename):
+    from django.contrib.auth.models import Permission
+
+    return Permission.objects.get(content_type__app_label=app, codename=codename)
+
+
+def test_group_page_shows_the_grid_not_the_two_lists(client, superuser):
+    client.force_login(superuser)
+    html = client.get("/admin/auth/group/add/").content.decode()
+    assert "data-perm-matrix" in html
+    assert "Available permissions" not in html and "Hold down" not in html
+    assert "System &amp; sign-in" in html
+
+
+def test_group_saves_ticked_boxes_and_keeps_them_ticked(client, superuser):
+    from django.contrib.auth.models import Group
+
+    client.force_login(superuser)
+    view = _perm("venues", "view_venue")
+    edit = _perm("submissions", "change_submission")
+    resp = client.post(
+        "/admin/auth/group/add/", {"name": "Editors", "permissions": [view.pk, edit.pk]}
+    )
+    assert resp.status_code == 302, resp.content.decode()[:500]
+    group = Group.objects.get(name="Editors")
+    assert set(group.permissions.all()) == {view, edit}
+
+    html = client.get(f"/admin/auth/group/{group.pk}/change/").content.decode()
+    import re
+
+    ticked = {int(m) for m in re.findall(r'value="(\d+)"[^>]*\bchecked\b', html.replace("\n", " "))}
+    assert ticked == {view.pk, edit.pk}
+
+
+def test_unticking_everything_clears_the_group(client, superuser):
+    from django.contrib.auth.models import Group
+
+    group = Group.objects.create(name="Readers")
+    group.permissions.add(_perm("venues", "view_venue"))
+    client.force_login(superuser)
+    resp = client.post(f"/admin/auth/group/{group.pk}/change/", {"name": "Readers"})
+    assert resp.status_code == 302
+    assert group.permissions.count() == 0

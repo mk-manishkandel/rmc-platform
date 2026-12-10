@@ -1,0 +1,69 @@
+{% comment %}Permission grid: rendered by apps.core.permission_matrix.PermissionMatrixWidget.{% endcomment %}
+<div class="perm-matrix" data-perm-matrix>
+  <p class="perm-matrix__hint">Tick what members of this group may do. <strong>All</strong> ticks the whole row.</p>
+  {% for section in widget.sections %}
+    <details class="perm-matrix__section" {% if not section.collapsed or section.any_checked %}open{% endif %}>
+      <summary>{{ section.title }}</summary>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Record</th>
+            {% for _, label in widget.actions %}<th scope="col">{{ label }}</th>{% endfor %}
+            <th scope="col">All</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for row in section.rows %}
+            <tr data-perm-row>
+              <th scope="row">{{ row.label }}</th>
+              {% for cell in row.cells %}
+                <td>
+                  {% if cell.perm_id %}
+                    <input type="checkbox" name="{{ widget.name }}" value="{{ cell.perm_id }}"
+                           aria-label="{{ row.label }}: {{ cell.action }}"
+                           {% if cell.checked %}checked{% endif %} data-perm-box>
+                  {% else %}<span aria-hidden="true">–</span>{% endif %}
+                </td>
+              {% endfor %}
+              <td><input type="checkbox" aria-label="{{ row.label }}: all" data-perm-all {% if row.all_checked %}checked{% endif %}></td>
+            </tr>
+            {% for id, name, checked in row.extras %}
+              <tr data-perm-row class="perm-matrix__extra">
+                <td colspan="6"><label><input type="checkbox" name="{{ widget.name }}" value="{{ id }}" {% if checked %}checked{% endif %} data-perm-box> {{ name }}</label></td>
+              </tr>
+            {% endfor %}
+          {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  {% endfor %}
+</div>
+<style>
+  .perm-matrix { max-width: 48rem; }
+  .perm-matrix__hint { margin: 0 0 .75rem; font-size: .875rem; opacity: .8; }
+  .perm-matrix__section { border: 1px solid rgba(128,128,128,.25); border-radius: .5rem; margin-bottom: .75rem; }
+  .perm-matrix__section > summary { cursor: pointer; padding: .6rem .9rem; font-weight: 600; }
+  .perm-matrix table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  .perm-matrix th, .perm-matrix td { padding: .45rem .9rem; border-top: 1px solid rgba(128,128,128,.18); text-align: center; }
+  .perm-matrix th[scope=row], .perm-matrix thead th:first-child { text-align: left; font-weight: 500; }
+  .perm-matrix thead th { font-weight: 600; font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; opacity: .7; }
+  .perm-matrix tbody tr:hover { background: rgba(128,128,128,.06); }
+  .perm-matrix input[type=checkbox] { width: 1rem; height: 1rem; cursor: pointer; }
+  .perm-matrix__extra td { text-align: left; }
+</style>
+<script>
+  (function () {
+    var root = document.currentScript.previousElementSibling.previousElementSibling;
+    root.addEventListener("change", function (e) {
+      var row = e.target.closest("[data-perm-row]");
+      if (!row) return;
+      var boxes = row.querySelectorAll("[data-perm-box]");
+      var all = row.querySelector("[data-perm-all]");
+      if (e.target.hasAttribute("data-perm-all")) {
+        boxes.forEach(function (b) { b.checked = e.target.checked; });
+      } else if (all) {
+        all.checked = Array.prototype.every.call(boxes, function (b) { return b.checked; });
+      }
+    });
+  })();
+</script>
