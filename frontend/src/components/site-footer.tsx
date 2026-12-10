@@ -55,6 +55,16 @@ export function SiteFooter() {
             <br />
             Bharatpur-10, Hakim Chowk, Chitwan, Nepal
           </p>
+          <p className="mt-2 text-sm text-slate-600">
+            Tel:{" "}
+            <a href="tel:+97756597077" className="hover:text-brand-700">
+              056-597077
+            </a>
+            ,{" "}
+            <a href="tel:+97756598892" className="hover:text-brand-700">
+              056-598892
+            </a>
+          </p>
         </div>
         {groups.map((g) => (
           <div key={g.title}>
