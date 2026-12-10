@@ -141,6 +141,19 @@ def test_admin_login_still_works(client, staff):
     assert r.status_code == 302 and r.url == "/admin/"
 
 
+@pytest.mark.django_db
+def test_admin_login_inputs_keep_the_theme_styling(client):
+    """The lockout form must not drop Unfold's input classes (fields rendered invisible)."""
+    import re
+
+    from unfold.widgets import BASE_INPUT_CLASSES
+
+    html = client.get(ADMIN_LOGIN).content.decode()
+    for name in ("username", "password"):
+        tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html).group(0)
+        assert BASE_INPUT_CLASSES[0] in tag, tag
+
+
 def test_admin_locks_after_repeated_failures(client, staff, settings):
     settings.ADMIN_LOGIN_MAX_FAILURES = 3
     for _ in range(3):

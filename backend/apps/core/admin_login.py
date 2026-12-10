@@ -6,9 +6,9 @@ refuses every attempt (right password included) until the window ends.
 """
 
 from django.conf import settings
-from django.contrib.admin.forms import AdminAuthenticationForm
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
+from unfold.forms import AuthenticationForm as UnfoldAuthenticationForm
 
 from .net import client_ip
 
@@ -43,7 +43,9 @@ def record_failure(request, username: str) -> None:
             cache.set(key, 1, window)
 
 
-class LockoutAdminAuthenticationForm(AdminAuthenticationForm):
+# Built on Unfold's form, not Django's: the theme styles only its own inputs, and the
+# plain ones render invisible on its login page.
+class LockoutAdminAuthenticationForm(UnfoldAuthenticationForm):
     def clean(self):
         username = self.data.get("username", "")
         if is_locked(self.request, username):
