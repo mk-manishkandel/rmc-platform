@@ -32,7 +32,7 @@ from .models import (
     Speaker,
     Stat,
 )
-from .widgets import RowsWidget
+from .widgets import ReadonlyRowsMixin, RowsWidget
 
 
 class Inline(TabularInline):
@@ -91,8 +91,9 @@ PANELLISTS = RowsWidget(
 )
 
 
-class SessionInline(StackedInline):
+class SessionInline(ReadonlyRowsMixin, StackedInline):
     model = Session
+    rows_fields = {"papers": PAPERS}
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "papers":
@@ -160,8 +161,9 @@ class SessionInline(StackedInline):
         )
 
 
-class PanelInline(StackedInline):
+class PanelInline(ReadonlyRowsMixin, StackedInline):
     model = Panel
+    rows_fields = {"members": PANELLISTS}
 
     def formfield_for_dbfield(self, db_field, request, **kwargs):
         if db_field.name == "members":
