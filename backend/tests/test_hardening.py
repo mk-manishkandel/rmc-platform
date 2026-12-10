@@ -56,6 +56,25 @@ def test_forged_header_from_outside_cloudflare_is_ignored(settings):
     assert client_ip(req) == "198.51.100.66"
 
 
+def test_gateway_listed_as_trusted_peer_passes_the_header(settings):
+    """The site's gateway hides the Cloudflare edge; listing it restores the real IP."""
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    settings.CLIENT_IP_TRUSTED_PEERS = ["11.11.11.1"]
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR="11.11.11.1"
+    )
+    assert client_ip(req) == "203.0.113.7"
+
+
+def test_unlisted_gateway_is_not_trusted(settings):
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    settings.CLIENT_IP_TRUSTED_PEERS = []
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR="11.11.11.1"
+    )
+    assert client_ip(req) == "11.11.11.1"
+
+
 def test_garbage_header_is_ignored(settings):
     settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
     req = RequestFactory().get(
