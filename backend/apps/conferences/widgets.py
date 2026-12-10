@@ -93,6 +93,8 @@ def rows_table(widget: RowsWidget, text: str):
         )
     )
     return format_html(
+        # Unfold caps read-only values at max-w-2xl; let this table use the full row.
+        "<style>.readonly:has(> .rows-readonly){{max-width:none}}</style>"
         '<table class="rows-readonly" '
         'style="width:100%;border-collapse:collapse;font-size:.875rem">'
         "<thead><tr>{}</tr></thead><tbody>{}</tbody></table>",
