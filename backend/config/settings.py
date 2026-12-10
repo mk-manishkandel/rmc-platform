@@ -195,6 +195,9 @@ REST_FRAMEWORK = {
 # (apps/core/net.py). allauth uses the same helper through ACCOUNT_ADAPTER; left alone it
 # would count every visitor as Traefik's address and one bad actor could lock out all.
 CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", default="CF-Connecting-IP")
+# Extra hops (IPs or CIDRs) besides Cloudflare's edges whose header is believed, e.g. a
+# gateway that rewrites the source address: CLIENT_IP_TRUSTED_PEERS=11.11.11.1
+CLIENT_IP_TRUSTED_PEERS = env.list("CLIENT_IP_TRUSTED_PEERS", default=[])
 
 # Django admin login: lock out after repeated failures (apps/core/admin_login.py).
 ADMIN_LOGIN_MAX_FAILURES = env.int("ADMIN_LOGIN_MAX_FAILURES", default=5)

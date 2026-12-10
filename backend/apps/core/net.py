@@ -64,10 +64,24 @@ def proxy_peer(request) -> str | None:
     return ip or None
 
 
+def is_trusted_peer(ip: str | None) -> bool:
+    """A Cloudflare edge, or a hop the deployment names in CLIENT_IP_TRUSTED_PEERS.
+
+    The site's gateway rewrites the source address (Traefik sees 11.11.11.1, not the
+    edge), so the server lists that gateway. Only list hops that carry Cloudflare
+    traffic alone; anything else reaching them could choose its own IP.
+    """
+    if is_cloudflare(ip):
+        return True
+    addr = _parse(ip or "")
+    nets = getattr(settings, "CLIENT_IP_TRUSTED_PEERS", [])
+    return bool(addr) and any(addr in ipaddress.ip_network(n, strict=False) for n in nets)
+
+
 def client_ip(request) -> str | None:
     peer = proxy_peer(request)
     header = getattr(settings, "CLIENT_IP_HEADER", "")
-    if header and is_cloudflare(peer):
+    if header and is_trusted_peer(peer):
         value = request.META.get(_meta_key(header), "").strip()
         if _parse(value):
             return value
