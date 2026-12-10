@@ -169,3 +169,67 @@ def test_country_column(client):
     assert papers["IA-01"][4] == "India"
     assert all(p[4] for p in papers.values())
     assert not [p for p in papers.values() if "," in p[4]]  # one country each (0008)
+
+
+# --- View-only staff see typed papers as a table, like editors do ------------------
+
+PAPERS_TEXT = (
+    "IA-01 | Vishranti Raut | Vishranti Raut and Gaurav Pandey | India | Reimagining HR\n"
+    "IA-02 | Eeshu Ajwani | | India | The Impact of AI <Dependence>\n"
+)
+
+
+def _staff_with(*codenames):
+    from django.contrib.auth import get_user_model
+    from django.contrib.auth.models import Group, Permission
+
+    user = get_user_model().objects.create_user(
+        email="viewer@example.com", password="pw-123456!", is_staff=True
+    )
+    group = Group.objects.create(name="Viewers")
+    group.permissions.set(
+        Permission.objects.filter(content_type__app_label="conferences", codename__in=codenames)
+    )
+    user.groups.add(group)
+    return user
+
+
+@pytest.fixture
+def plain_static(settings):
+    # Admin pages render static URLs; tests have no collectstatic manifest.
+    settings.STORAGES = settings.STORAGES | {
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+    }
+
+
+def _conf_with_papers():
+    conf = make()
+    Session.objects.create(
+        conference=conf, number="I-A", title="AI", when="Day 1", papers=PAPERS_TEXT
+    )
+    return conf
+
+
+def test_view_only_staff_see_typed_papers_as_a_table(client, plain_static):
+    conf = _conf_with_papers()
+    client.force_login(_staff_with("view_conference", "view_session"))
+    html = client.get(f"/admin/conferences/conference/{conf.pk}/change/").content.decode()
+    assert 'class="rows-readonly"' in html
+    assert "<th" in html and ">Presenter</th>" in html
+    assert ">Vishranti Raut</td>" in html and ">IA-02</td>" in html
+    assert "&lt;Dependence&gt;" in html  # cell text is escaped
+    assert "IA-01 | Vishranti Raut" not in html  # no raw pipe-joined blob
+
+
+def test_editors_still_get_the_rows_editor(admin_client, plain_static):
+    conf = _conf_with_papers()
+    html = admin_client.get(f"/admin/conferences/conference/{conf.pk}/change/").content.decode()
+    assert "data-rows-config" in html
+    assert 'class="rows-readonly"' not in html
+
+
+def test_parse_rows_matches_the_editor():
+    from apps.conferences.widgets import parse_rows
+
+    assert parse_rows("a | b\n\n x |y| z | w ", 3) == [["a", "b", ""], ["x", "y", "z | w"]]
+    assert parse_rows("Authors | Title", 3, optional_first=True) == [["", "Authors", "Title"]]
