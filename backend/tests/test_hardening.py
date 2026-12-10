@@ -141,6 +141,19 @@ def test_admin_login_still_works(client, staff):
     assert r.status_code == 302 and r.url == "/admin/"
 
 
+@pytest.mark.django_db
+def test_admin_login_inputs_keep_the_theme_styling(client):
+    """The lockout form must not drop Unfold's input classes (fields rendered invisible)."""
+    import re
+
+    from unfold.widgets import BASE_INPUT_CLASSES
+
+    html = client.get(ADMIN_LOGIN).content.decode()
+    for name in ("username", "password"):
+        tag = re.search(rf'<input[^>]*name="{name}"[^>]*>', html).group(0)
+        assert BASE_INPUT_CLASSES[0] in tag, tag
+
+
 def test_admin_locks_after_repeated_failures(client, staff, settings):
     settings.ADMIN_LOGIN_MAX_FAILURES = 3
     for _ in range(3):
@@ -174,3 +187,104 @@ def test_docs_open_to_staff(client, staff, settings, url):
     settings.DEBUG = False
     client.force_login(staff)
     assert client.get(url).status_code == 200
+
+
+# --- Page renders from the frontend container share one address -------------------
+
+FRONTEND = "172.18.0.7"
+
+
+def _anon_request(**meta):
+    from django.contrib.auth.models import AnonymousUser
+    from rest_framework.request import Request
+
+    raw = RequestFactory().get("/api/v1/journals/", **meta)
+    raw.user = AnonymousUser()
+    return Request(raw)
+
+
+def _one_per_minute():
+    from apps.core.throttling import AnonRateThrottle
+
+    class OnePerMinute(AnonRateThrottle):
+        rate = "1/min"
+
+    return OnePerMinute()
+
+
+def test_frontend_renders_are_not_throttled(settings):
+    settings.THROTTLE_EXEMPT_NETWORKS = ["172.16.0.0/12"]
+    throttle = _one_per_minute()
+    results = [throttle.allow_request(_anon_request(REMOTE_ADDR=FRONTEND), None) for _ in range(5)]
+    assert results == [True] * 5
+
+
+def test_traffic_through_traefik_is_still_throttled(settings):
+    """A Docker-range address with X-Forwarded-For came through Traefik: not exempt."""
+    settings.THROTTLE_EXEMPT_NETWORKS = ["172.16.0.0/12"]
+    throttle = _one_per_minute()
+    meta = {"REMOTE_ADDR": "172.18.0.1", "HTTP_X_FORWARDED_FOR": "203.0.113.9, 11.11.11.1"}
+    assert throttle.allow_request(_anon_request(**meta), None) is True
+    assert throttle.allow_request(_anon_request(**meta), None) is False
+
+
+def test_outside_address_without_proxy_header_is_still_throttled(settings):
+    settings.THROTTLE_EXEMPT_NETWORKS = ["172.16.0.0/12"]
+    throttle = _one_per_minute()
+    assert throttle.allow_request(_anon_request(REMOTE_ADDR="198.51.100.20"), None) is True
+    assert throttle.allow_request(_anon_request(REMOTE_ADDR="198.51.100.20"), None) is False
+
+
+# --- Permission grid on the Group and User admin pages -----------------------------
+
+
+@pytest.fixture
+def superuser(db):
+    return get_user_model().objects.create_superuser(
+        email="root@example.com", password="pw-123456!"
+    )
+
+
+def _perm(app, codename):
+    from django.contrib.auth.models import Permission
+
+    return Permission.objects.get(content_type__app_label=app, codename=codename)
+
+
+def test_group_page_shows_the_grid_not_the_two_lists(client, superuser):
+    client.force_login(superuser)
+    html = client.get("/admin/auth/group/add/").content.decode()
+    assert "data-perm-matrix" in html
+    assert "Available permissions" not in html and "Hold down" not in html
+    assert "System &amp; sign-in" in html
+
+
+def test_group_saves_ticked_boxes_and_keeps_them_ticked(client, superuser):
+    from django.contrib.auth.models import Group
+
+    client.force_login(superuser)
+    view = _perm("venues", "view_venue")
+    edit = _perm("submissions", "change_submission")
+    resp = client.post(
+        "/admin/auth/group/add/", {"name": "Editors", "permissions": [view.pk, edit.pk]}
+    )
+    assert resp.status_code == 302, resp.content.decode()[:500]
+    group = Group.objects.get(name="Editors")
+    assert set(group.permissions.all()) == {view, edit}
+
+    html = client.get(f"/admin/auth/group/{group.pk}/change/").content.decode()
+    import re
+
+    ticked = {int(m) for m in re.findall(r'value="(\d+)"[^>]*\bchecked\b', html.replace("\n", " "))}
+    assert ticked == {view.pk, edit.pk}
+
+
+def test_unticking_everything_clears_the_group(client, superuser):
+    from django.contrib.auth.models import Group
+
+    group = Group.objects.create(name="Readers")
+    group.permissions.add(_perm("venues", "view_venue"))
+    client.force_login(superuser)
+    resp = client.post(f"/admin/auth/group/{group.pk}/change/", {"name": "Readers"})
+    assert resp.status_code == 302
+    assert group.permissions.count() == 0

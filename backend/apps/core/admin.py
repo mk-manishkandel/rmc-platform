@@ -8,6 +8,7 @@ from django.contrib.sites.models import Site
 from unfold.admin import ModelAdmin
 
 from .models import ContactMessage, Keyword
+from .permission_matrix import PermissionMatrixMixin
 
 
 @admin.register(Keyword)
@@ -62,7 +63,13 @@ def _retheme(model, base_admin):
     admin.site.register(model, type(f"Themed{base_admin.__name__}", (base_admin, ModelAdmin), {}))
 
 
-_retheme(Group, BaseGroupAdmin)
+class GroupAdmin(PermissionMatrixMixin, BaseGroupAdmin):
+    """Groups edit their permissions as a View / Add / Edit / Delete grid."""
+
+    filter_horizontal = ()
+
+
+_retheme(Group, GroupAdmin)
 _retheme(Site, BaseSiteAdmin)
 
 try:  # allauth
