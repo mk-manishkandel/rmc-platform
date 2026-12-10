@@ -73,9 +73,25 @@ def is_trusted_peer(ip: str | None) -> bool:
     """
     if is_cloudflare(ip):
         return True
+    return _in_networks(ip, getattr(settings, "CLIENT_IP_TRUSTED_PEERS", []))
+
+
+def _in_networks(ip: str | None, networks) -> bool:
     addr = _parse(ip or "")
-    nets = getattr(settings, "CLIENT_IP_TRUSTED_PEERS", [])
-    return bool(addr) and any(addr in ipaddress.ip_network(n, strict=False) for n in nets)
+    return bool(addr) and any(addr in ipaddress.ip_network(n, strict=False) for n in networks)
+
+
+def is_internal_render(request) -> bool:
+    """A page render from the frontend container, straight over the Docker network.
+
+    Server-side renders call http://api:8000 directly and send no X-Forwarded-For.
+    Anything that came through Traefik always carries that header, so it never
+    qualifies, even when Docker's NAT makes it look like a private address.
+    """
+    if request.META.get("HTTP_X_FORWARDED_FOR"):
+        return False
+    networks = getattr(settings, "THROTTLE_EXEMPT_NETWORKS", [])
+    return _in_networks(request.META.get("REMOTE_ADDR"), networks)
 
 
 def client_ip(request) -> str | None:

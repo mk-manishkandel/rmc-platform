@@ -187,3 +187,49 @@ def test_docs_open_to_staff(client, staff, settings, url):
     settings.DEBUG = False
     client.force_login(staff)
     assert client.get(url).status_code == 200
+
+
+# --- Page renders from the frontend container share one address -------------------
+
+FRONTEND = "172.18.0.7"
+
+
+def _anon_request(**meta):
+    from django.contrib.auth.models import AnonymousUser
+    from rest_framework.request import Request
+
+    raw = RequestFactory().get("/api/v1/journals/", **meta)
+    raw.user = AnonymousUser()
+    return Request(raw)
+
+
+def _one_per_minute():
+    from apps.core.throttling import AnonRateThrottle
+
+    class OnePerMinute(AnonRateThrottle):
+        rate = "1/min"
+
+    return OnePerMinute()
+
+
+def test_frontend_renders_are_not_throttled(settings):
+    settings.THROTTLE_EXEMPT_NETWORKS = ["172.16.0.0/12"]
+    throttle = _one_per_minute()
+    results = [throttle.allow_request(_anon_request(REMOTE_ADDR=FRONTEND), None) for _ in range(5)]
+    assert results == [True] * 5
+
+
+def test_traffic_through_traefik_is_still_throttled(settings):
+    """A Docker-range address with X-Forwarded-For came through Traefik: not exempt."""
+    settings.THROTTLE_EXEMPT_NETWORKS = ["172.16.0.0/12"]
+    throttle = _one_per_minute()
+    meta = {"REMOTE_ADDR": "172.18.0.1", "HTTP_X_FORWARDED_FOR": "203.0.113.9, 11.11.11.1"}
+    assert throttle.allow_request(_anon_request(**meta), None) is True
+    assert throttle.allow_request(_anon_request(**meta), None) is False
+
+
+def test_outside_address_without_proxy_header_is_still_throttled(settings):
+    settings.THROTTLE_EXEMPT_NETWORKS = ["172.16.0.0/12"]
+    throttle = _one_per_minute()
+    assert throttle.allow_request(_anon_request(REMOTE_ADDR="198.51.100.20"), None) is True
+    assert throttle.allow_request(_anon_request(REMOTE_ADDR="198.51.100.20"), None) is False

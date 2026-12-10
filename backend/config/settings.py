@@ -198,6 +198,9 @@ CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", default="CF-Connecting-IP")
 # Extra hops (IPs or CIDRs) besides Cloudflare's edges whose header is believed, e.g. a
 # gateway that rewrites the source address: CLIENT_IP_TRUSTED_PEERS=11.11.11.1
 CLIENT_IP_TRUSTED_PEERS = env.list("CLIENT_IP_TRUSTED_PEERS", default=[])
+# Page renders from the frontend container arrive from here with no X-Forwarded-For and
+# are not throttled (see apps.core.throttling). Docker bridge networks live in 172.16/12.
+THROTTLE_EXEMPT_NETWORKS = env.list("THROTTLE_EXEMPT_NETWORKS", default=["172.16.0.0/12"])
 
 # Django admin login: lock out after repeated failures (apps/core/admin_login.py).
 ADMIN_LOGIN_MAX_FAILURES = env.int("ADMIN_LOGIN_MAX_FAILURES", default=5)
