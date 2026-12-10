@@ -7,7 +7,13 @@ x-logging: &logging
   driver: json-file
   options: { max-size: "10m", max-file: "5" }
 
+# App containers need no Linux capabilities and must never gain privileges (setuid etc.).
+x-hardened: &hardened
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+
 x-backend: &backend
+  <<: *hardened
   logging: *logging
   build: ../backend
   image: rmc-api:latest
@@ -21,6 +27,7 @@ x-backend: &backend
 
 services:
   frontend:
+    <<: *hardened
     logging: *logging
     build:
       context: ../frontend

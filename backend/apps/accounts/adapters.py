@@ -1,4 +1,18 @@
+from allauth.account.adapter import DefaultAccountAdapter
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from django.core.exceptions import PermissionDenied
+
+from apps.core.net import client_ip
+
+
+class AccountAdapter(DefaultAccountAdapter):
+    """Rate-limit logins and signups by the visitor's real IP, as the rest of the API does."""
+
+    def get_client_ip(self, request):
+        ip = client_ip(request)
+        if not ip:
+            raise PermissionDenied("Unable to determine client IP address")
+        return ip
 
 
 class SocialAccountAdapter(DefaultSocialAccountAdapter):
