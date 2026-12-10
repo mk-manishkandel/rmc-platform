@@ -215,6 +215,8 @@ def test_view_only_staff_see_typed_papers_as_a_table(client, plain_static):
     client.force_login(_staff_with("view_conference", "view_session"))
     html = client.get(f"/admin/conferences/conference/{conf.pk}/change/").content.decode()
     assert 'class="rows-readonly"' in html
+    assert ".readonly:has(&gt; .rows-readonly)" not in html  # style is not escaped
+    assert ".readonly:has(> .rows-readonly){max-width:none}" in html  # uses full width
     assert "<th" in html and ">Presenter</th>" in html
     assert ">Vishranti Raut</td>" in html and ">IA-02</td>" in html
     assert "&lt;Dependence&gt;" in html  # cell text is escaped
