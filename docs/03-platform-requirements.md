@@ -32,7 +32,7 @@ Everything the platform needs beyond its screens and data: security, file handli
 | **DOCX → PDF preview** | **Gotenberg** (LibreOffice in a container) converts Word/ODT files to PDF so reviewers and editors read them in the browser | 1 |
 | Blind-review metadata stripping | Remove author/creator/company fields from DOCX and PDF properties; warn if author names appear in the text | 1 |
 | Integrity | SHA-256 stored for every file; checked during backup verification | 1 |
-| Storage location | `/opt/rmc-journal/data/media` (private) via django-storages; can move to S3/Garage later | 1 |
+| Storage location | `/opt/rmc-journal/data/media` (private) via Django's `FileSystemStorage`; django-storages planned so it can move to S3/Garage later | 1 |
 
 ## 3. Search engines, indexing and open-science standards
 

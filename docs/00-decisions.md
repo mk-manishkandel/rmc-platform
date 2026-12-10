@@ -7,31 +7,35 @@ The decisions agreed so far for the RMC Platform. Update this file when a decisi
 | Decision | Value |
 |---|---|
 | Owner | BIC Research Management Cell (RMC) |
-| What it hosts | **One journal: BIC Journal of Management (BIC JoM)**, already live with 3 volumes. Built to add **more journals** and **conferences** (phase 5) later without changes |
+| What it hosts | **One journal: BIC Journal of Management (BIC JoM)**, already live with 3 volumes. Built to add **more journals** later without changes. **Conferences** (archive and registration) are live |
 | Publishing model | **NepJOL stays the publisher of record** (option A). The RMC platform runs calls for papers, submission, peer review, decisions and production. Final articles are uploaded to NepJOL, which hosts the official PDF and issues the DOI (`10.3126/...`) free of charge |
 | Journal website | Each journal gets its own pages on `rmc.bic.edu.np` showing all issues and articles. "Read PDF" and DOI links go to NepJOL |
 | Past issues | Imported automatically from NepJOL's public metadata feed (OAI-PMH) and kept in sync; issues not on NepJOL are imported from PDF/CSV |
 | Not needed | Own Crossref membership, own DOI deposits, own OAI-PMH server (NepJOL provides these) |
 | Journal structure | Each journal → yearly **Volume** → any number of **Editions** (regular / special). Journals can also accept rolling submissions |
 | Review mode | Chosen **per edition**: double-blind, single-blind or open |
-| Payments | None for the journal. Conference registration fees later |
+| Payments | None for the journal. Conference registration records fees and payment methods |
 | Build vs. adopt | Custom build (not OJS) |
 
 ## Technology
 
+What the code uses today. Items marked *planned* were chosen but are not in the code yet.
+
 | Layer | Choice |
 |---|---|
-| Backend | Python, **Django 5** + **Django REST Framework**, OpenAPI via **drf-spectacular** |
-| Auth | **django-allauth (headless)**: email/password, Google, ORCID; 2FA for editors and admins |
-| Workflow | **django-fsm-2** state machine on submissions |
+| Backend | Python, **Django 5** + **Django REST Framework**, OpenAPI via **drf-spectacular** (schema and docs are staff-only outside DEBUG) |
+| Admin | **django-unfold** |
+| Auth | **django-allauth (headless)**: email/password, Google, ORCID; 2FA (allauth MFA) |
+| Workflow | Submission status changes go through `apps/submissions/services.py`, each logged as a `SubmissionEvent`. `django-fsm-2` is a dependency but no model uses it yet |
 | Audit | **django-auditlog** + a domain timeline (`SubmissionEvent`) |
-| Content & privacy | Admin-editable pages with version history; consent records per policy version; data export/deletion requests; automatic data retention. Targets Nepal's Individual Privacy Act 2075 and GDPR |
+| Content & privacy | *Planned:* admin-editable pages with version history; consent records per policy version; data export/deletion requests; automatic data retention. Targets Nepal's Individual Privacy Act 2075 and GDPR |
 | Background jobs | **Celery + Redis**, **Celery Beat** for reminders and deadlines |
 | Database | **PostgreSQL 16** |
-| Files | Server disk (`/opt/rmc-journal/data/media`) through **django-storages**, so S3/Garage can be switched in later by configuration |
-| PDFs | **WeasyPrint** (certificates, decision letters) |
-| Frontend | **Next.js (App Router) + TypeScript**, Tailwind CSS, shadcn/ui, TanStack Query/Table, React Hook Form + Zod, generated OpenAPI client, Uppy chunked uploads, next-intl |
-| Testing | pytest-django, Vitest, Playwright |
+| Files | Server disk (`/opt/rmc-journal/data/media`) through Django's `FileSystemStorage`. *Planned:* django-storages, so S3/Garage can be switched in by configuration |
+| PDFs | Conference badges: SVG → PDF with **CairoSVG**, merged with **pypdf**, QR codes with **qrcode**. *Planned:* WeasyPrint for certificates and decision letters |
+| Frontend | **Next.js 16 (App Router) + React 19 + TypeScript**, Tailwind CSS 4, a small hand-written API client (`src/lib/`), pdf.js and docx-preview for viewing files. *Planned:* TanStack Query/Table, React Hook Form + Zod, generated OpenAPI client, Uppy chunked uploads, next-intl |
+| Testing | **pytest-django** (backend). *Planned:* Vitest, Playwright |
+| CI | GitHub Actions: ruff, migration check, pytest, ESLint, `tsc`, Next build, pip-audit + npm audit, Docker builds |
 
 ## Hosting
 
