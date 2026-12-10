@@ -181,13 +181,25 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 20,
     "DEFAULT_SCHEMA_CLASS": "drf_spectacular.openapi.AutoSchema",
     "DEFAULT_THROTTLE_CLASSES": [
-        "rest_framework.throttling.AnonRateThrottle",
-        "rest_framework.throttling.UserRateThrottle",
+        "apps.core.throttling.AnonRateThrottle",
+        "apps.core.throttling.UserRateThrottle",
     ],
     "DEFAULT_THROTTLE_RATES": {"anon": "120/min", "user": "600/min", "contact": "5/hour"},
-    # Traefik is the one proxy in front: the client is the last X-Forwarded-For entry.
+    # Traefik is the one proxy in front: without CLIENT_IP_HEADER, the client is the
+    # last X-Forwarded-For entry (behind Cloudflare that is the edge, not the visitor).
     "NUM_PROXIES": env.int("NUM_PROXIES", default=1),
 }
+
+# Header Cloudflare fills with the visitor's IP. It is believed only on requests that
+# arrived from a Cloudflare edge address, so it cannot be forged from elsewhere
+# (apps/core/net.py). allauth uses the same helper through ACCOUNT_ADAPTER; left alone it
+# would count every visitor as Traefik's address and one bad actor could lock out all.
+CLIENT_IP_HEADER = env("CLIENT_IP_HEADER", default="CF-Connecting-IP")
+
+# Django admin login: lock out after repeated failures (apps/core/admin_login.py).
+ADMIN_LOGIN_MAX_FAILURES = env.int("ADMIN_LOGIN_MAX_FAILURES", default=5)
+ADMIN_LOGIN_MAX_FAILURES_PER_IP = env.int("ADMIN_LOGIN_MAX_FAILURES_PER_IP", default=20)
+ADMIN_LOGIN_LOCKOUT_SECONDS = env.int("ADMIN_LOGIN_LOCKOUT_SECONDS", default=15 * 60)
 
 SPECTACULAR_SETTINGS = {
     "TITLE": "RMC Platform API",
@@ -222,6 +234,7 @@ ACCOUNT_EMAIL_SUBJECT_PREFIX = "[BIC RMC] "
 SOCIALACCOUNT_EMAIL_AUTHENTICATION = True
 SOCIALACCOUNT_EMAIL_AUTHENTICATION_AUTO_CONNECT = True
 SOCIALACCOUNT_ADAPTER = "apps.accounts.adapters.SocialAccountAdapter"
+ACCOUNT_ADAPTER = "apps.accounts.adapters.AccountAdapter"
 SOCIALACCOUNT_PROVIDERS = {
     "google": {
         "APP": {

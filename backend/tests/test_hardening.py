@@ -1,0 +1,157 @@
+"""Deployment hardening: real client IPs, admin login lockout, private API docs."""
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import RequestFactory
+
+from apps.core.net import client_ip
+
+ADMIN_LOGIN = "/admin/login/"
+
+
+@pytest.fixture(autouse=True)
+def _clean_cache(settings):
+    # Admin pages render static URLs; tests have no collectstatic manifest.
+    settings.STORAGES = settings.STORAGES | {
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+    }
+    cache.clear()
+    yield
+    cache.clear()
+
+
+@pytest.fixture
+def staff(db):
+    return get_user_model().objects.create_user(
+        email="editor@example.com", password="correct-horse-9", is_staff=True
+    )
+
+
+# ---------------------------------------------------------------- client IP
+
+
+def test_client_ip_uses_trusted_header(settings):
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR="1.1.1.1, 172.68.0.9"
+    )
+    assert client_ip(req) == "203.0.113.7"
+
+
+def test_client_ip_falls_back_to_last_forwarded_entry(settings):
+    settings.CLIENT_IP_HEADER = ""
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR="9.9.9.9, 172.68.0.9"
+    )
+    assert client_ip(req) == "172.68.0.9"  # header ignored when not trusted
+
+
+def test_forged_header_from_outside_cloudflare_is_ignored(settings):
+    """Someone reaching Traefik directly cannot pick their own IP."""
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR="198.51.100.66"
+    )
+    assert client_ip(req) == "198.51.100.66"
+
+
+def test_garbage_header_is_ignored(settings):
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="not-an-ip", HTTP_X_FORWARDED_FOR="172.68.0.9"
+    )
+    assert client_ip(req) == "172.68.0.9"
+
+
+def test_client_ip_falls_back_when_header_missing(settings):
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    req = RequestFactory().get("/", REMOTE_ADDR="10.0.0.5")
+    assert client_ip(req) == "10.0.0.5"
+
+
+@pytest.mark.django_db
+def test_contact_limit_is_per_visitor_not_per_edge(client, settings):
+    """Two visitors behind one Cloudflare edge no longer share the 5/hour contact limit."""
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    settings.CELERY_TASK_ALWAYS_EAGER = True
+    body = {
+        "name": "Sita Sharma",
+        "email": "sita@example.com",
+        "topic": "conference",
+        "subject": "Next conference",
+        "message": "When will the call for papers for the next conference open?",
+    }
+
+    def send(ip):
+        return client.post(
+            "/api/v1/contact/", body, content_type="application/json",
+            HTTP_CF_CONNECTING_IP=ip, HTTP_X_FORWARDED_FOR="172.68.0.9",
+        )  # fmt: skip
+
+    for _ in range(5):
+        assert send("203.0.113.1").status_code == 201
+    assert send("203.0.113.1").status_code == 429
+    assert send("203.0.113.2").status_code == 201
+
+
+def test_allauth_rate_limits_use_the_same_ip(settings):
+    """Login and signup limits count the visitor, not Traefik."""
+    from allauth.account.adapter import get_adapter
+
+    settings.CLIENT_IP_HEADER = "CF-Connecting-IP"
+    req = RequestFactory().get(
+        "/", HTTP_CF_CONNECTING_IP="203.0.113.7", HTTP_X_FORWARDED_FOR="172.68.0.9"
+    )
+    assert get_adapter(req).get_client_ip(req) == "203.0.113.7"
+
+
+# ---------------------------------------------------------------- admin lockout
+
+
+def _login(client, password, ip="198.51.100.4"):
+    return client.post(
+        ADMIN_LOGIN,
+        {"username": "editor@example.com", "password": password, "next": "/admin/"},
+        REMOTE_ADDR=ip,
+    )
+
+
+def test_admin_login_still_works(client, staff):
+    r = _login(client, "correct-horse-9")
+    assert r.status_code == 302 and r.url == "/admin/"
+
+
+def test_admin_locks_after_repeated_failures(client, staff, settings):
+    settings.ADMIN_LOGIN_MAX_FAILURES = 3
+    for _ in range(3):
+        assert _login(client, "wrong").status_code == 200
+    r = _login(client, "correct-horse-9")
+    assert r.status_code == 200  # right password refused while locked
+    assert b"Too many failed sign-in attempts" in r.content
+
+
+def test_admin_lock_is_per_ip_too(client, staff, settings):
+    settings.ADMIN_LOGIN_MAX_FAILURES = 100
+    settings.ADMIN_LOGIN_MAX_FAILURES_PER_IP = 2
+    for name in ("a@example.com", "b@example.com"):
+        client.post(ADMIN_LOGIN, {"username": name, "password": "x"}, REMOTE_ADDR="198.51.100.9")
+    assert _login(client, "correct-horse-9", ip="198.51.100.9").status_code == 200
+    assert _login(client, "correct-horse-9", ip="198.51.100.10").status_code == 302
+
+
+# ---------------------------------------------------------------- API docs
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("url", ["/api/schema/", "/api/docs/"])
+def test_docs_hidden_from_public_in_production(client, settings, url):
+    settings.DEBUG = False
+    assert client.get(url).status_code in (401, 403)
+
+
+@pytest.mark.parametrize("url", ["/api/schema/", "/api/docs/"])
+def test_docs_open_to_staff(client, staff, settings, url):
+    settings.DEBUG = False
+    client.force_login(staff)
+    assert client.get(url).status_code == 200

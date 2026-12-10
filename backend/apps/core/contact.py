@@ -3,11 +3,12 @@
 from rest_framework import serializers, status
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
-from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
 from .models import ContactMessage
+from .net import client_ip
 from .tasks import send_contact_email
+from .throttling import ScopedRateThrottle
 
 
 class ContactSerializer(serializers.ModelSerializer):
@@ -38,13 +39,6 @@ class ContactSerializer(serializers.ModelSerializer):
         if len(v) > 5000:
             raise serializers.ValidationError("Please keep the message under 5,000 characters.")
         return v
-
-
-def client_ip(request) -> str | None:
-    """The address Traefik saw (last X-Forwarded-For entry), else the socket peer."""
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip = xff.split(",")[-1].strip() if xff else request.META.get("REMOTE_ADDR")
-    return ip or None
 
 
 class ContactView(APIView):

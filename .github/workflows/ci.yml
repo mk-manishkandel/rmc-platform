@@ -28,6 +28,23 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm run build
 
+  audit:
+    # Known vulnerabilities in what ships (runtime dependencies only).
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Python dependencies
+        working-directory: backend
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project -o /tmp/requirements.txt
+          uvx pip-audit --strict --no-deps --disable-pip -r /tmp/requirements.txt
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Node dependencies
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high --package-lock-only
+
   docker:
     runs-on: ubuntu-latest
     steps:

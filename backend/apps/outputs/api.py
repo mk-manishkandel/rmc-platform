@@ -3,8 +3,9 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework import generics, permissions, serializers
 from rest_framework.response import Response
-from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
+
+from apps.core.throttling import UserRateThrottle
 
 from . import lookup, services
 from .models import Publication
